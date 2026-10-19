@@ -1,0 +1,43 @@
+import { test, expect, type Browser } from '@playwright/test';
+import { listPages } from './lib/files.ts';
+import { textDifferences } from './lib/text-diff.ts';
+import { pageUrl, targets } from './lib/targets.ts';
+
+const pages = listPages(targets.default.dir);
+const widths = [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+];
+
+async function visibleText(browser: Browser, url: string, viewport: { width: number; height: number }, javaScriptEnabled: boolean) {
+  const context = await browser.newContext({ viewport, javaScriptEnabled });
+  try {
+    const page = await context.newPage();
+    await page.goto(url, { waitUntil: 'networkidle' });
+    return await page.evaluate(() => document.body.innerText);
+  } finally {
+    await context.close();
+  }
+}
+
+for (const { route } of pages) {
+  for (const viewport of widths) {
+    const label = `/${route} at ${viewport.width}px`;
+
+    test(`visible text is the same with JS on and off: ${label}`, async ({ browser }) => {
+      const url = pageUrl(targets.default, route);
+      const on = await visibleText(browser, url, viewport, true);
+      const off = await visibleText(browser, url, viewport, false);
+      expect(textDifferences(label, 'JS on', on, 'JS off', off)).toEqual([]);
+    });
+  }
+
+  test(`visible text is the same in the default and all-flags-off builds: /${route}`, async ({ browser }) => {
+    const viewport = widths[0]!;
+    const flagsOffRoutes = listPages(targets.flagsOff.dir).map((p) => p.route);
+    expect(flagsOffRoutes, 'pages in the all-flags-off build').toContain(route);
+    const normal = await visibleText(browser, pageUrl(targets.default, route), viewport, true);
+    const flagsOff = await visibleText(browser, pageUrl(targets.flagsOff, route), viewport, true);
+    expect(textDifferences(`/${route}`, 'default build', normal, 'all-flags-off build', flagsOff)).toEqual([]);
+  });
+}

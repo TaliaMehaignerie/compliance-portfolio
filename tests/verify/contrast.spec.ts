@@ -1,0 +1,87 @@
+import { test, expect } from '@playwright/test';
+import sharp from 'sharp';
+import { contrastFailures, type TextSample } from './lib/contrast.ts';
+import { listPages } from './lib/files.ts';
+import { pageUrl, targets } from './lib/targets.ts';
+
+const pages = listPages(targets.default.dir);
+const viewports = [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+];
+
+// Runs in the page: one sample per rendered line of text, with its computed color (and the
+// opacity of its ancestors folded into alpha) and its rect in viewport pixels.
+function collectSamples() {
+  const samples: { text: string; color: number[]; rect: { x: number; y: number; width: number; height: number } }[] = [];
+  const unreadable: string[] = [];
+  const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const el = node.parentElement;
+    if (!text || !el || skip.has(el.tagName)) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility !== 'visible' || style.display === 'none') continue;
+    const match = style.color.match(/rgba?\(([^)]+)\)/);
+    if (!match) {
+      unreadable.push(`"${text}" has a color the check cannot read: ${style.color}`);
+      continue;
+    }
+    const parts = match[1]!.split(/[,\s/]+/).filter(Boolean).map(Number);
+    let alpha = parts.length > 3 ? parts[3]! : 1;
+    for (let e: Element | null = el; e; e = e.parentElement) alpha *= Number(getComputedStyle(e).opacity);
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of Array.from(range.getClientRects())) {
+      const x = Math.max(0, r.left);
+      const y = Math.max(0, r.top);
+      const right = Math.min(window.innerWidth, r.right);
+      const bottom = Math.min(window.innerHeight, r.bottom);
+      // Skip visually-hidden slivers and anything scrolled out of the viewport.
+      if (right - x < 2 || bottom - y < 4) continue;
+      samples.push({ text, color: [parts[0]!, parts[1]!, parts[2]!, alpha], rect: { x, y, width: right - x, height: bottom - y } });
+    }
+  }
+  return { samples, unreadable };
+}
+
+for (const { route } of pages) {
+  for (const viewport of viewports) {
+    test(`text contrast is at least 4.5:1: /${route} at ${viewport.width}px`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport });
+      const page = await context.newPage();
+      await page.goto(pageUrl(targets.default, route), { waitUntil: 'networkidle' });
+      await page.evaluate(() => document.fonts.ready);
+
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      const failures: string[] = [];
+      for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+        const y = Math.round(Math.max(0, maxScroll) * fraction);
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        const where = `/${route} at ${viewport.width}px, scrolled to ${y}px`;
+
+        const { samples, unreadable } = await page.evaluate(collectSamples);
+        failures.push(...unreadable.map((u) => `${where}: ${u}`));
+
+        // With the text hidden, the pixels under each text rect are the true background.
+        await page.evaluate(() => {
+          const style = document.createElement('style');
+          style.id = 'verify-hide-text';
+          style.textContent = '*{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}';
+          document.head.append(style);
+        });
+        const png = await page.screenshot({ scale: 'css', animations: 'disabled' });
+        await page.evaluate(() => document.getElementById('verify-hide-text')?.remove());
+
+        const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const image = { data, width: info.width, height: info.height, channels: info.channels };
+        failures.push(...contrastFailures(samples as unknown as TextSample[], image, where));
+      }
+      await context.close();
+      expect([...new Set(failures)]).toEqual([]);
+    });
+  }
+}

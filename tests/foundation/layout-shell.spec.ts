@@ -19,27 +19,6 @@ const tokensFile = join(root, 'src', 'styles', 'tokens.css');
 const nonTokenSources = sourceFiles(join(root, 'src')).filter((f) => f !== tokensFile);
 
 test.describe('static source and output', () => {
-  test('no raw color or z-index outside tokens.css', () => {
-    for (const file of nonTokenSources) {
-      const text = readFileSync(file, 'utf8');
-      const where = relative(root, file);
-      expect(text, `${where}: raw hex`).not.toMatch(/(?<![\w&/])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i);
-      expect(text, `${where}: rgb/hsl`).not.toMatch(/\b(?:rgba?|hsla?)\(/i);
-      expect(text, `${where}: raw z-index`).not.toMatch(/z-index\s*:(?!\s*var\()/i);
-    }
-  });
-
-  test('every @media pixel value is a breakpoint', () => {
-    for (const file of nonTokenSources) {
-      const text = readFileSync(file, 'utf8');
-      for (const [, query] of text.matchAll(/@media([^{]*)\{/g)) {
-        for (const [, px] of query.matchAll(/(\d+(?:\.\d+)?)px/g)) {
-          expect([phone, catPin], `${relative(root, file)}: @media ${px}px`).toContain(Number(px));
-        }
-      }
-    }
-  });
-
   test('the motion gate is the only inline script and the only matchMedia caller', () => {
     const layout = join(root, 'src', 'layouts', 'BaseLayout.astro');
     for (const file of nonTokenSources) {

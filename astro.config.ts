@@ -1,7 +1,11 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import { site, base } from './src/config/site.ts';
+// Imported for its side effect: an invalid flag combination (egg without cat) fails the build.
+import './src/config/flags.ts';
 
 export default defineConfig({
+  // verify builds three variants side by side; OUT_DIR keeps them apart.
+  outDir: process.env.OUT_DIR || './dist',
   site,
   base,
   output: 'static',

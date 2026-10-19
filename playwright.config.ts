@@ -4,6 +4,8 @@ const port = 4322;
 
 export default defineConfig({
   testDir: 'tests',
+  // tests/verify has its own config and runs through `npm run verify`.
+  testIgnore: '**/verify/**',
   reporter: 'list',
   use: { baseURL: `http://localhost:${port}` },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],

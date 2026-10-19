@@ -1,0 +1,21 @@
+import type { Flags } from '../../../src/config/flags.ts';
+
+// A flag that is off must leave none of its hook attributes anywhere in the build.
+const hooks: Record<keyof Flags, RegExp> = {
+  scenery: /data-scenery-[\w-]*/g,
+  cat: /data-cat-[\w-]*/g,
+  easterEgg: /data-egg[\w-]*/g,
+};
+
+export function findResidue(files: { path: string; text: string }[], flags: Flags): string[] {
+  const failures: string[] = [];
+  for (const [flag, pattern] of Object.entries(hooks) as [keyof Flags, RegExp][]) {
+    if (flags[flag]) continue;
+    for (const { path, text } of files) {
+      for (const hook of new Set(text.match(pattern) ?? [])) {
+        failures.push(`${path}: flag "${flag}" is off but the build contains \`${hook}\``);
+      }
+    }
+  }
+  return failures;
+}
