@@ -1,0 +1,12 @@
+#!/bin/sh
+# Blocks the commit when gitleaks finds a secret in the staged changes.
+root="$(git rev-parse --show-toplevel)"
+bin="$root/.tools/gitleaks"
+[ -x "$bin" ] || bin="$root/.tools/gitleaks.exe"
+
+if [ ! -x "$bin" ]; then
+  echo "pre-commit: gitleaks 8.30.1 not found in .tools/. See README.md (Setup). Commit blocked." >&2
+  exit 1
+fi
+
+exec "$bin" git --pre-commit --staged --redact --no-banner -v
