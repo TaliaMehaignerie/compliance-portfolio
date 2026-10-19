@@ -1,0 +1,97 @@
+---
+import { Font } from 'astro:assets';
+import { site } from '../config/site.ts';
+import { url } from '../config/url.ts';
+import { phone, catPin } from '../config/breakpoints.ts';
+import { motionChangeEvent } from '../enhancements/events.ts';
+import '../styles/tokens.css';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Portfolio',
+  description = "A compliance analyst's portfolio: three projects across the compliance lifecycle.",
+} = Astro.props;
+
+const pageUrl = new URL(Astro.url.pathname, site).href;
+const ogImage = new URL(url('/og.png'), site).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Portfolio: compliance analyst" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <Font cssVariable="--font-sans" preload />
+    <Font cssVariable="--font-mono" />
+
+    <!-- Motion gate: the only inline script and the only matchMedia caller. It runs before first
+         paint and mirrors three attributes onto <html>. With JS off they are simply absent. -->
+    <script is:inline define:vars={{ phone, catPin, motionChangeEvent }}>
+      (function () {
+        var root = document.documentElement;
+        var queries = {
+          reduced: matchMedia('(prefers-reduced-motion: reduce)'),
+          phone: matchMedia('(max-width: ' + phone + 'px)'),
+          narrow: matchMedia('(max-width: ' + (catPin - 0.02) + 'px)'),
+          fine: matchMedia('(pointer: fine)'),
+        };
+
+        function read() {
+          return {
+            motion: queries.reduced.matches ? 'reduced' : 'full',
+            width: queries.phone.matches ? 'phone' : queries.narrow.matches ? 'narrow' : 'wide',
+            pointer: queries.fine.matches ? 'fine' : 'coarse',
+          };
+        }
+
+        var current = read();
+        root.setAttribute('data-motion', current.motion);
+        root.setAttribute('data-width', current.width);
+        root.setAttribute('data-pointer', current.pointer);
+
+        function update() {
+          var next = read();
+          if (
+            next.motion === current.motion &&
+            next.width === current.width &&
+            next.pointer === current.pointer
+          ) {
+            return;
+          }
+          current = next;
+          root.setAttribute('data-motion', next.motion);
+          root.setAttribute('data-width', next.width);
+          root.setAttribute('data-pointer', next.pointer);
+          document.dispatchEvent(new CustomEvent(motionChangeEvent, { detail: next }));
+        }
+
+        // One change listener per query covers reduced-motion changes, resize and rotation.
+        for (var key in queries) queries[key].addEventListener('change', update);
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <slot />
+    </div>
+  </body>
+</html>

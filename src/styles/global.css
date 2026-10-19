@@ -1,0 +1,65 @@
+/* Default (static) presentation. Works with JS off; motion styles belong to later stories
+   and apply only under the motion gate's <html> attributes. */
+html {
+  color-scheme: dark;
+  background-color: var(--color-background);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  /* Static dawn gradient over the whole page height: the default, and the JS-off fallback. */
+  background: linear-gradient(
+    to bottom,
+    var(--color-dawn-fallback-1) 0%,
+    var(--color-dawn-fallback-2) 50%,
+    var(--color-dawn-fallback-3) 100%
+  );
+  color: var(--color-text-primary);
+  font-family: var(--type-body-family);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-line-height);
+}
+
+.page {
+  position: relative;
+  z-index: var(--z-content);
+  box-sizing: border-box;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 var(--page-pad-desktop);
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+a {
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Never remove or hide this. Individual components may change the offset, not the ring. */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  body {
+    font-size: var(--type-body-mobile-size);
+    line-height: var(--type-body-mobile-line-height);
+  }
+
+  .page {
+    padding: 0 var(--margin-mobile);
+  }
+}

@@ -29,6 +29,7 @@ Then install the secret scanner (gitleaks 8.30.1) into the gitignored `.tools/` 
 | `npm run build` | Static build to `dist/` |
 | `npm run preview` | Serve the build |
 | `npm run check` | `astro check` (types) |
+| `npm test` | Builds, serves `astro preview` on port 4322 and runs the Playwright shell tests (one-time: `npx playwright install chromium`) |
 
 Build under a subpath with `BASE=/portfolio/ npm run build`. In Git Bash on Windows, prefix `MSYS_NO_PATHCONV=1` so the shell does not rewrite the path. In PowerShell: `$env:BASE='/portfolio/'; npm run build; Remove-Item Env:BASE`.
 

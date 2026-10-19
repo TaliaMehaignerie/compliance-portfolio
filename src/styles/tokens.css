@@ -1,0 +1,194 @@
+/* Single source for colors, type, radii, spacing, shadows and stacking.
+   No raw hex/rgba or z-index may appear in any other source file. */
+:root {
+  /* UI (Slate Haze). Never change with scroll position. */
+  --color-background: #161b22;
+  --color-surface: #1e252e;
+  --color-surface-sunken: #10141a;
+  --color-border: #2c3541;
+  --color-card-edge: #3a4553;
+  --color-text-primary: #e3e9f0;
+  --color-text-muted: #95a2b2;
+  --color-accent: #9ccff2;
+  --color-accent-hover: #bce0f8;
+  --color-on-accent: #0f2233;
+  --color-focus-ring: #c6e5fb;
+  --color-status-live: #8ecfb1;
+  --color-status-in-progress: #dcc78e;
+  --color-status-blocked: #e59e9e;
+
+  /* Scenery: sky gradient stops (top -> end of page) */
+  --color-sky-top-1: #10141a;
+  --color-sky-top-2: #161b22;
+  --color-sky-top-3: #181d25;
+  --color-sky-middle-1: #12171e;
+  --color-sky-middle-2: #1a1f28;
+  --color-sky-middle-3: #211f2a;
+  --color-sky-end-1: #161b24;
+  --color-sky-end-2: #241f2b;
+  --color-sky-end-3: #34252f;
+  --color-horizon-glow: #e8aab4;
+
+  /* Clouds (top / body / underside) per scroll state */
+  --color-cloud-top-top: #1d232d;
+  --color-cloud-top-body: #1a1f28;
+  --color-cloud-top-underside: #171c24;
+  --color-cloud-middle-top: #232732;
+  --color-cloud-middle-body: #1f232d;
+  --color-cloud-middle-underside: #24222d;
+  --color-cloud-end-top: #30283a;
+  --color-cloud-end-body: #2c2430;
+  --color-cloud-end-underside: #3a2a35;
+
+  /* Ridges (far / back / mid / front / front texture) per scroll state */
+  --color-ridge-top-far: #1c222b;
+  --color-ridge-top-back: #1a2029;
+  --color-ridge-top-mid: #171c24;
+  --color-ridge-top-front: #13171d;
+  --color-ridge-top-texture: #161a21;
+  --color-ridge-middle-far: #20232d;
+  --color-ridge-middle-back: #1d212a;
+  --color-ridge-middle-mid: #191d26;
+  --color-ridge-middle-front: #14181f;
+  --color-ridge-middle-texture: #171b23;
+  --color-ridge-end-far: #31242e;
+  --color-ridge-end-back: #2a2230;
+  --color-ridge-end-mid: #211d28;
+  --color-ridge-end-front: #181a21;
+  --color-ridge-end-texture: #1b1c25;
+
+  /* Sun */
+  --color-sun-rim: #2e2630;
+  --color-sun-disk: #4a3039;
+  --color-sun-glow: #6a4250;
+
+  /* Static dawn fallback gradient (reduced motion, phones, no JS); stops at 0 / 50 / 100% */
+  --color-dawn-fallback-1: #161b22;
+  --color-dawn-fallback-2: #211f2a;
+  --color-dawn-fallback-3: #34252f;
+
+  /* Easter-egg room */
+  --color-floor-band: #0c0f14;
+
+  /* Cat */
+  --color-cat-body: #0e0f13;
+  --color-cat-grain: #262a33;
+  --color-cat-iris: #d9a867;
+  --color-cat-pupil: #17120e;
+  --color-cat-catch-light: #ffffff;
+  --color-purr-lines: #9ccff2;
+  --color-moth: #c6e5fb;
+
+  /* Font stacks. --font-sans and --font-mono come from the Astro Fonts API (<Font> in the layout). */
+  --type-family-sans: var(--font-sans);
+  --type-family-mono: var(--font-mono);
+
+  /* Type roles: Source Sans 3 for readable text, Source Code Pro for labels, badges, chips, meta. */
+  --type-display-family: var(--type-family-sans);
+  --type-display-size: 44px;
+  --type-display-weight: 600;
+  --type-display-line-height: 1.1;
+  --type-display-letter-spacing: -0.015em;
+
+  --type-display-mobile-family: var(--type-family-sans);
+  --type-display-mobile-size: 36px;
+  --type-display-mobile-weight: 600;
+  --type-display-mobile-line-height: 1.1;
+  --type-display-mobile-letter-spacing: -0.015em;
+
+  --type-heading-family: var(--type-family-sans);
+  --type-heading-size: 30px;
+  --type-heading-weight: 600;
+  --type-heading-line-height: 1.2;
+
+  --type-heading-mobile-family: var(--type-family-sans);
+  --type-heading-mobile-size: 23px;
+  --type-heading-mobile-weight: 600;
+  --type-heading-mobile-line-height: 1.2;
+
+  --type-heading-sm-family: var(--type-family-sans);
+  --type-heading-sm-size: 22px;
+  --type-heading-sm-weight: 600;
+  --type-heading-sm-line-height: 1.3;
+
+  --type-lede-family: var(--type-family-sans);
+  --type-lede-size: 17.5px;
+  --type-lede-weight: 400;
+  --type-lede-line-height: 1.65;
+
+  --type-body-family: var(--type-family-sans);
+  --type-body-size: 16.5px;
+  --type-body-weight: 400;
+  --type-body-line-height: 1.65;
+
+  --type-body-mobile-family: var(--type-family-sans);
+  --type-body-mobile-size: 16px;
+  --type-body-mobile-weight: 400;
+  --type-body-mobile-line-height: 1.65;
+
+  --type-body-sm-family: var(--type-family-sans);
+  --type-body-sm-size: 14.5px;
+  --type-body-sm-weight: 400;
+  --type-body-sm-line-height: 1.55;
+
+  /* label is uppercase (text-transform): eyebrow, stage labels, scope-card terms */
+  --type-label-family: var(--type-family-mono);
+  --type-label-size: 12px;
+  --type-label-weight: 400;
+  --type-label-line-height: 1.4;
+  --type-label-letter-spacing: 0.1em;
+
+  --type-meta-family: var(--type-family-mono);
+  --type-meta-size: 12.5px;
+  --type-meta-weight: 400;
+  --type-meta-line-height: 1.5;
+
+  --type-mono-badge-family: var(--type-family-mono);
+  --type-mono-badge-size: 12px;
+  --type-mono-badge-weight: 500;
+  --type-mono-badge-line-height: 1;
+
+  --type-mono-label-family: var(--type-family-mono);
+  --type-mono-label-size: 12px;
+  --type-mono-label-weight: 400;
+  --type-mono-label-line-height: 1.4;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-full: 9999px;
+
+  /* Spacing scale and layout measures */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --content-max: 900px;
+  --page-pad-desktop: 56px;
+  --margin-mobile: 16px;
+  --section-gap: 64px;
+  --about-section-gap: 48px;
+  --card-pad-desktop: 24px 26px;
+  --card-pad-mobile: 18px 16px;
+  --cat-gutter: 70px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-ledge-highlight: inset 0 10px 14px -10px rgba(198, 229, 251, 0.1);
+  --gradient-contact-shadow: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+
+  /* Stacking: scenery < content < cat < popover < egg overlay */
+  --z-scenery: 0;
+  --z-content: 10;
+  --z-cat: 20;
+  --z-popover: 30;
+  --z-egg: 40;
+}

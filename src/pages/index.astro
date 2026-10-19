@@ -1,18 +1,11 @@
 ---
+import BaseLayout from '../layouts/BaseLayout.astro';
 import { url } from '../config/url.ts';
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Portfolio</title>
-  </head>
-  <body>
-    <main>
-      <h1>Portfolio</h1>
-      <p><a href={url('/')}>Home</a></p>
-    </main>
-  </body>
-</html>
+<BaseLayout>
+  <main>
+    <h1>Portfolio</h1>
+    <p><a href={url('/')}>Home</a></p>
+  </main>
+</BaseLayout>
