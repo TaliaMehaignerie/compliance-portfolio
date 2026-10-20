@@ -1,0 +1,113 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test, expect } from '@playwright/test';
+import { projectSchema } from '../../src/config/projects-schema.ts';
+
+const seed: Record<string, unknown>[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
+const byId = (id: string) => seed.find((p) => p.id === id)!;
+
+// Parses `entry` and returns the dotted paths of every issue (empty when it is valid). An unknown
+// key has no path of its own, so it is reported as `(unknown key: name)`.
+function issues(entry: unknown): string[] {
+  const result = projectSchema.safeParse(entry);
+  if (result.success) return [];
+  return result.error.issues.flatMap((i) => {
+    if (i.code === 'unrecognized_keys') return i.keys.map((k) => `(unknown key: ${k})`);
+    return [i.path.join('.') || '(entry)'];
+  });
+}
+
+const live = byId('nist-browser');
+const inProgress = byId('azure');
+const without = (entry: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(entry).filter(([k]) => k !== key));
+
+test('the seed holds gap-analysis, nist-browser, azure in that order, and all parse', () => {
+  expect(seed.map((p) => p.id)).toEqual(['gap-analysis', 'nist-browser', 'azure']);
+  expect(seed.map((p) => [p.stage, p.status])).toEqual([
+    ['Assess', 'in-progress'],
+    ['Manage', 'live'],
+    ['Enforce', 'in-progress'],
+  ]);
+  for (const entry of seed) expect(issues(entry), String(entry.id)).toEqual([]);
+  expect(seed.every((p) => p.anchor === p.id)).toBe(true);
+});
+
+test('NIST carries live-tool and repo evidence', () => {
+  const evidence = live.evidence as { kind: string; url: string }[];
+  expect(evidence.map((e) => e.kind).sort()).toEqual(['live-tool', 'repo']);
+});
+
+test.describe('live', () => {
+  test('without an AI note is rejected', () => {
+    expect(issues(without(live, 'aiNote'))).toContain('aiNote');
+  });
+
+  test('with a partial AI note is rejected, naming the empty part', () => {
+    expect(issues({ ...live, aiNote: { ...(live.aiNote as object), corrected: '  ' } })).toContain('aiNote.corrected');
+  });
+
+  test('without evidence is rejected, whether missing or empty', () => {
+    expect(issues(without(live, 'evidence'))).toContain('evidence');
+    expect(issues({ ...live, evidence: [] })).toContain('evidence');
+  });
+
+  test('without a description is rejected', () => {
+    expect(issues(without(live, 'description'))).toContain('description');
+  });
+
+  test('evidence must be https', () => {
+    const evidence = [{ kind: 'repo', label: 'Repo', url: 'http://example.com/x' }];
+    expect(issues({ ...live, evidence })).toContain('evidence.0.url');
+  });
+
+  test('may carry mockups', () => {
+    expect(issues({ ...live, mockups: ['a.png'] })).toEqual([]);
+  });
+});
+
+test.describe('in-progress', () => {
+  test('with an AI note is rejected', () => {
+    expect(issues({ ...inProgress, aiNote: live.aiNote })).toContain('(unknown key: aiNote)');
+  });
+
+  test('with a mockup is rejected', () => {
+    expect(issues({ ...inProgress, mockups: ['a.png'] })).toContain('(unknown key: mockups)');
+  });
+
+  test('with evidence or a description (completion claims) is rejected', () => {
+    expect(issues({ ...inProgress, evidence: live.evidence })).toContain('(unknown key: evidence)');
+    expect(issues({ ...inProgress, description: 'Done.' })).toContain('(unknown key: description)');
+  });
+
+  test('without a goal, or without planned deliverables, is rejected', () => {
+    expect(issues(without(inProgress, 'goal'))).toContain('goal');
+    expect(issues({ ...inProgress, goal: 'one\ntwo' })).toContain('goal');
+    expect(issues(without(inProgress, 'planned'))).toContain('planned');
+    expect(issues({ ...inProgress, planned: [] })).toContain('planned');
+  });
+});
+
+test.describe('every entry', () => {
+  test('an anchor that differs from the id is rejected', () => {
+    expect(issues({ ...inProgress, anchor: 'other' })).toContain('anchor');
+  });
+
+  test('an unknown stage or status is rejected', () => {
+    expect(issues({ ...inProgress, stage: 'Plan' })).toContain('stage');
+    expect(issues({ ...inProgress, status: 'done' })).not.toEqual([]);
+  });
+});
+
+test('flipping azure to live with the live fields parses with no code change', () => {
+  const flipped = {
+    id: 'azure',
+    anchor: 'azure',
+    stage: 'Enforce',
+    title: inProgress.title,
+    status: 'live',
+    description: 'Controls enforced as Deny-mode guardrails.',
+    evidence: live.evidence,
+    aiNote: live.aiNote,
+  };
+  expect(issues(flipped)).toEqual([]);
+});

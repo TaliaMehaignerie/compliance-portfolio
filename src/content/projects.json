@@ -1,0 +1,53 @@
+[
+  {
+    "id": "gap-analysis",
+    "anchor": "gap-analysis",
+    "stage": "Assess",
+    "title": "Gap analysis spreadsheet",
+    "status": "in-progress",
+    "goal": "Assess a fictional company's controls against NIST 800-53 Moderate and back each finding with evidence.",
+    "planned": [
+      "A control-by-control gap analysis against NIST 800-53 Moderate",
+      "Evidence for each control, stating why it satisfies the requirement",
+      "The reasoning behind how I prioritized the findings"
+    ]
+  },
+  {
+    "id": "nist-browser",
+    "anchor": "nist-browser",
+    "stage": "Manage",
+    "title": "NIST 800-53 browser",
+    "status": "live",
+    "description": "A web tool for working through NIST 800-53 controls. It asks for a decision and a rationale on each organization-defined parameter, keeps the control text verbatim, and will not mark a control compliant until those decisions are made. It also provides an ISO 27001 crosswalk and OSCAL export.",
+    "evidence": [
+      {
+        "kind": "live-tool",
+        "label": "Live tool",
+        "url": "https://taliamehaignerie.github.io/NIST-800-53-browser/"
+      },
+      {
+        "kind": "repo",
+        "label": "Source repository",
+        "url": "https://github.com/TaliaMehaignerie/NIST-800-53-browser"
+      }
+    ],
+    "aiNote": {
+      "usedFor": "[TAL: what you used AI for on this project]",
+      "gotWrong": "[TAL: what AI got wrong]",
+      "corrected": "[TAL: what you corrected, and why]"
+    }
+  },
+  {
+    "id": "azure",
+    "anchor": "azure",
+    "stage": "Enforce",
+    "title": "Azure policy-enforced deployment",
+    "status": "in-progress",
+    "goal": "Turn NIST controls into Azure guardrails that block noncompliant resources, with a recorded denial as proof.",
+    "planned": [
+      "Infrastructure as code with an automated deployment pipeline",
+      "Azure Policy definitions in Deny mode, mapped to NIST controls",
+      "A recorded denial of a noncompliant deployment, with before and after evidence"
+    ]
+  }
+]
