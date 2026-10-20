@@ -109,7 +109,7 @@ test.describe('lifecycle diagram', () => {
 
     await page.mouse.move(0, 0);
     // Tab from the last header link lands on the first node, as a keyboard reader would.
-    await page.getByRole('link', { name: 'About' }).focus();
+    await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
     await page.keyboard.press('Tab');
     const first = page.locator('nav.life a.node').first();
     await expect(first).toBeFocused();

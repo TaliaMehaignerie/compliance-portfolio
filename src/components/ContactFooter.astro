@@ -1,0 +1,80 @@
+---
+// The shared contact footer. The project jump links go through url('/#…'), so they work from any
+// page; labels and order come from projects.json, so they cannot disagree with the sections.
+import { getCollection } from 'astro:content';
+import { contact } from '../config/contact.ts';
+import { sortByStage } from '../config/projects-order.ts';
+import { url } from '../config/url.ts';
+import ExternalLink from './ExternalLink.astro';
+
+const projects = sortByStage((await getCollection('projects')).map((entry) => entry.data));
+---
+
+<footer id="contact" class="footer" data-section="contact">
+  <h2 class="footer__title">Contact</h2>
+  <p class="footer__text">If you'd like to talk about a role or any of these projects, email is the best way to reach me.</p>
+  <nav class="footer__links" aria-label="Contact">
+    <a href={`mailto:${contact.email}`}>Email</a>
+    <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
+    <a href={url('/about/')}>About</a>
+  </nav>
+  <nav class="footer__links footer__jump" aria-label="Projects">
+    {projects.map((project) => <a href={url(`/#${project.anchor}`)}>{project.stage}: {project.title}</a>)}
+  </nav>
+  <p class="footer__fine">No tracking, cookies, or forms on this site.</p>
+</footer>
+
+<style>
+  .footer {
+    margin: var(--section-gap) 0;
+    padding: 22px 26px;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-card-edge);
+    border-radius: var(--radius-2xl);
+    box-shadow: var(--shadow-card), var(--shadow-ledge-highlight);
+  }
+
+  .footer__title {
+    margin: 0 0 var(--space-2);
+    font-family: var(--type-heading-sm-family);
+    font-size: var(--type-heading-sm-size);
+    font-weight: var(--type-heading-sm-weight);
+    line-height: var(--type-heading-sm-line-height);
+  }
+
+  .footer__text {
+    max-width: 38em;
+    margin: 0 0 var(--space-3);
+  }
+
+  .footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) 20px;
+    margin: 0 0 10px;
+  }
+
+  .footer__jump {
+    font-size: 15px;
+  }
+
+  .footer__fine {
+    margin: 6px 0 0;
+    color: var(--color-text-muted);
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+    line-height: var(--type-meta-line-height);
+  }
+
+  @media (max-width: 560px) {
+    .footer {
+      padding: 18px 16px;
+    }
+
+    .footer__links {
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
+</style>

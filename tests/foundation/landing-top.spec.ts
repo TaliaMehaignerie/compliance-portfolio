@@ -130,7 +130,7 @@ test.describe('landing top', () => {
 
   test('About stub resolves and has its own bracketed note', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'About' }).click();
+    await page.locator('header.page-header').getByRole('link', { name: 'About' }).click();
     await expect(page).toHaveURL(/\/about\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('About');
     await expect(page.locator('main')).toContainText('[TAL:');

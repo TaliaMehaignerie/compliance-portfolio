@@ -4,12 +4,11 @@ import PageHeader from '../components/PageHeader.astro';
 import SummaryCard from '../components/SummaryCard.astro';
 import ProjectSection from '../components/ProjectSection.astro';
 import LifecycleDiagram from '../components/LifecycleDiagram.astro';
+import ContactFooter from '../components/ContactFooter.astro';
+import { sortByStage } from '../config/projects-order.ts';
 import { getCollection } from 'astro:content';
 
-const stages = ['Assess', 'Manage', 'Enforce'];
-const projects = (await getCollection('projects'))
-  .map((entry) => entry.data)
-  .sort((a, b) => stages.indexOf(a.stage) - stages.indexOf(b.stage));
+const projects = sortByStage((await getCollection('projects')).map((entry) => entry.data));
 
 // A bridge follows the Assess and Manage cards; Enforce is the last project and has none.
 const bridges: Record<string, string> = {
@@ -38,6 +37,7 @@ const bridges: Record<string, string> = {
       ))
     }
   </main>
+  <ContactFooter />
 </BaseLayout>
 
 <style>
