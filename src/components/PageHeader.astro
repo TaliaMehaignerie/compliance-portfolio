@@ -1,15 +1,24 @@
 ---
+// The default header (Landing): name, then Email, LinkedIn and About. The `about` variant is for
+// the About page: the name links home and About is left out, since the reader is already there.
 import { contact } from '../config/contact.ts';
 import { url } from '../config/url.ts';
 import ExternalLink from './ExternalLink.astro';
+
+interface Props {
+  variant?: 'default' | 'about';
+}
+
+const { variant = 'default' } = Astro.props;
+const onAbout = variant === 'about';
 ---
 
-<header class="page-header">
-  <span class="page-header__name">{contact.name}</span>
+<header class:list={['page-header', { 'page-header--about': onAbout }]}>
+  <span class="page-header__name">{onAbout ? <a href={url('/')}>{contact.name}</a> : contact.name}</span>
   <nav class="page-header__links" aria-label="Page">
     <a href={`mailto:${contact.email}`}>Email</a>
     <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
-    <a href={url('/about/')}>About</a>
+    {!onAbout && <a href={url('/about/')}>About</a>}
   </nav>
 </header>
 
@@ -29,6 +38,15 @@ import ExternalLink from './ExternalLink.astro';
     font-weight: 600;
   }
 
+  .page-header__name a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .page-header__name a:hover {
+    text-decoration: underline;
+  }
+
   .page-header__links {
     display: flex;
     flex-wrap: wrap;
@@ -36,10 +54,19 @@ import ExternalLink from './ExternalLink.astro';
     font-weight: 500;
   }
 
+  /* About's intro row follows the header, so the header leaves the room for it. */
+  .page-header--about {
+    margin-bottom: 72px;
+  }
+
   @media (max-width: 560px) {
     .page-header {
       padding-top: var(--space-4);
       margin-bottom: 40px;
+    }
+
+    .page-header--about {
+      margin-bottom: 64px;
     }
 
     .page-header__links {

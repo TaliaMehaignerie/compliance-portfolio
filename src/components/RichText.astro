@@ -1,0 +1,20 @@
+---
+// Text that may carry [[term]] markers (see src/config/term-markup.ts). The caller owns `seen`
+// and passes one set per data-section, so a term is a toggletip only at its first use there.
+// `scope` is that data-section, which keeps popover ids unique across the page.
+import { splitTerms, type Glossary } from '../config/term-markup.ts';
+import Term from './Term.astro';
+
+interface Props {
+  text: string;
+  scope: string;
+  seen: Set<string>;
+  glossary: Glossary;
+}
+
+// No await in here: the glossary arrives as a prop, so components that share a `seen` set claim
+// terms in the order they render instead of the order their data happens to resolve.
+const { text, scope, seen, glossary } = Astro.props;
+const segments = splitTerms(text, glossary, seen);
+---
+{segments.map((s) => (s.kind === 'term' ? <Term {...s} scope={scope} /> : s.text))}

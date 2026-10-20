@@ -28,5 +28,10 @@
     "id": "bcp",
     "term": "BCP",
     "definition": "Business continuity plan: the documented steps an organization follows to keep critical work going, and to recover, after a disruption."
+  },
+  {
+    "id": "drp",
+    "term": "DRP",
+    "definition": "Disaster recovery plan: the documented steps for restoring systems and data after an outage or loss, so the organization can get back to normal."
   }
 ]

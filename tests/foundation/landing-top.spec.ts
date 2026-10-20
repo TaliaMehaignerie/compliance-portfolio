@@ -128,12 +128,15 @@ test.describe('landing top', () => {
     await expect(page.locator(':focus')).toHaveText('Email');
   });
 
-  test('About stub resolves and has its own bracketed note', async ({ page }) => {
+  test('the About link leads to the About page, and the name there leads back', async ({ page }) => {
     await page.goto('/');
     await page.locator('header.page-header').getByRole('link', { name: 'About' }).click();
     await expect(page).toHaveURL(/\/about\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('About');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('About me');
     await expect(page.locator('main')).toContainText('[TAL:');
+    await page.locator('header.page-header .page-header__name a').click();
+    await expect(page).toHaveURL(/localhost:\d+\/$/);
+    await expect(page.locator('[data-section="summary"] h1')).toHaveText(contact.name);
   });
 });
 
