@@ -1,0 +1,94 @@
+---
+// The honest card for work that is not built yet. Stage, goal and deliverables come from
+// projects.json; only the closing "Not built yet." note is fixed copy.
+import type { Project } from '../config/projects-schema.ts';
+
+interface Props {
+  project: Extract<Project, { status: 'in-progress' }>;
+}
+
+const { project } = Astro.props;
+---
+
+<div class="scope">
+  <dl class="scope__list">
+    <dt>Stage</dt>
+    <dd>{project.stage}</dd>
+    <dt>Goal</dt>
+    <dd>{project.goal}</dd>
+    <dt>Planned</dt>
+    <dd>
+      <ul class="scope__deliverables">
+        {project.planned.map((item) => <li>{item}</li>)}
+      </ul>
+    </dd>
+  </dl>
+  <p class="scope__note">Not built yet. I'll replace this card with the finished project when it is done.</p>
+</div>
+
+<style>
+  .scope {
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-card-edge);
+    border-radius: var(--radius-2xl);
+    padding: var(--card-pad-desktop);
+    box-shadow: var(--shadow-card), var(--shadow-ledge-highlight);
+  }
+
+  .scope__list {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 12px 20px;
+    margin: 0;
+  }
+
+  .scope__list dt {
+    padding-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-family: var(--type-label-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: var(--type-label-line-height);
+    letter-spacing: var(--type-label-letter-spacing);
+    text-transform: uppercase;
+  }
+
+  .scope__list dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .scope__deliverables {
+    margin: 0;
+    padding-left: 1.1em;
+  }
+
+  .scope__deliverables li {
+    margin-bottom: 5px;
+  }
+
+  .scope__note {
+    margin: 18px 0 0;
+    color: var(--color-text-muted);
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+    line-height: var(--type-meta-line-height);
+  }
+
+  @media (max-width: 560px) {
+    .scope {
+      padding: var(--card-pad-mobile);
+    }
+
+    .scope__list {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+
+    .scope__list dd {
+      margin-bottom: 10px;
+    }
+  }
+</style>

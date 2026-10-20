@@ -1,0 +1,46 @@
+---
+// Status pill: a dot plus the text label, so color is never the only signal.
+interface Props {
+  status: 'live' | 'in-progress';
+}
+
+const { status } = Astro.props;
+const label = status === 'live' ? 'Live' : 'In progress';
+---
+
+<span class:list={['badge', `badge--${status}`]}>{label}</span>
+
+<style>
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 9px;
+    border: 1px solid var(--badge-border);
+    border-radius: var(--radius-full);
+    background: color-mix(in srgb, var(--color-surface-sunken) 75%, transparent);
+    font-family: var(--type-mono-badge-family);
+    font-size: var(--type-mono-badge-size);
+    font-weight: var(--type-mono-badge-weight);
+    line-height: var(--type-mono-badge-line-height);
+    white-space: nowrap;
+  }
+
+  .badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .badge--live {
+    --badge-border: color-mix(in srgb, var(--color-status-live) 40%, transparent);
+    color: var(--color-status-live);
+  }
+
+  .badge--in-progress {
+    --badge-border: color-mix(in srgb, var(--color-status-in-progress) 40%, transparent);
+    color: var(--color-status-in-progress);
+  }
+</style>

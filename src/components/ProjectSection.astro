@@ -1,0 +1,97 @@
+---
+// One project on Landing. The head row is shared; the body switches on status, so the Live
+// branch is the only part Story 1.8 extends. An optional slot holds the bridge sentence.
+import type { Project } from '../config/projects-schema.ts';
+import StatusBadge from './StatusBadge.astro';
+import ScopeCard from './ScopeCard.astro';
+
+interface Props {
+  project: Project;
+}
+
+const { project } = Astro.props;
+---
+
+<section id={project.anchor} data-section={project.id} class="project">
+  <div class="project__head">
+    <p class="project__stage">{project.stage}</p>
+    <h2 class="project__title">{project.title}</h2>
+    <StatusBadge status={project.status} />
+  </div>
+  {
+    project.status === 'in-progress' ? (
+      <ScopeCard project={project} />
+    ) : (
+      <div class="project__card">
+        <p class="project__description">{project.description}</p>
+      </div>
+    )
+  }
+  <slot />
+</section>
+
+<style>
+  .project + .project {
+    margin-top: var(--section-gap);
+  }
+
+  .project__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-bottom: var(--space-4);
+  }
+
+  .project__stage {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--color-accent);
+    font-family: var(--type-label-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: var(--type-label-line-height);
+    letter-spacing: var(--type-label-letter-spacing);
+    text-transform: uppercase;
+  }
+
+  .project__title {
+    margin: 0;
+    font-family: var(--type-heading-family);
+    font-size: var(--type-heading-size);
+    font-weight: var(--type-heading-weight);
+    line-height: var(--type-heading-line-height);
+  }
+
+  .project__card {
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-card-edge);
+    border-radius: var(--radius-2xl);
+    padding: var(--card-pad-desktop);
+    box-shadow: var(--shadow-card), var(--shadow-ledge-highlight);
+  }
+
+  .project__description {
+    margin: 0;
+  }
+
+  /* The bridge sentence arrives through the slot. */
+  .project :global(.bridge) {
+    max-width: 38em;
+    margin: 28px 0 0;
+    color: var(--color-text-muted);
+    text-align: left;
+  }
+
+  @media (max-width: 560px) {
+    .project__title {
+      font-size: var(--type-heading-mobile-size);
+      font-weight: var(--type-heading-mobile-weight);
+      line-height: var(--type-heading-mobile-line-height);
+    }
+
+    .project__card {
+      padding: var(--card-pad-mobile);
+    }
+  }
+</style>
