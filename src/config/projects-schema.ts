@@ -1,6 +1,7 @@
 // The one schema for src/content/projects.json. It is discriminated on `status` so an honesty
-// violation fails the build instead of shipping: a Live project must carry its evidence and AI
-// note, and an In progress project must not carry anything that implies it is finished.
+// violation fails the build instead of shipping: a Live project must carry its evidence, AI
+// note, decision and stack, and an In progress project must not carry anything that implies it
+// is finished.
 // Kept free of `astro:content` so tests can import it directly.
 import { z } from 'astro/zod';
 
@@ -24,16 +25,21 @@ const evidence = z.strictObject({
 // What AI was used for, what it got wrong, and what Tal corrected and why (FR12).
 const aiNote = z.strictObject({ usedFor: text, gotWrong: text, corrected: text });
 
+// The one decision worth pointing to, and why it was made (FR6).
+const decision = z.strictObject({ point: text, why: text });
+
 const live = z.strictObject({
   ...base,
   status: z.literal('live'),
   description: text,
+  decision,
+  stack: text.refine((s) => !/\n/.test(s), 'must be one line'),
   evidence: z.array(evidence).min(1, 'a live project needs at least one evidence link'),
   aiNote,
   mockups: z.array(text).optional(),
 });
 
-// Strict: `aiNote`, `mockups`, `description` and `evidence` are rejected as unknown keys.
+// Strict: `aiNote`, `mockups`, `description`, `evidence`, `decision` and `stack` are rejected as unknown keys.
 const inProgress = z.strictObject({
   ...base,
   status: z.literal('in-progress'),

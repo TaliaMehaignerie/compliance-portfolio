@@ -55,6 +55,19 @@ test.describe('live', () => {
     expect(issues(without(live, 'description'))).toContain('description');
   });
 
+  test('without a decision, or with a partial one, is rejected, naming the field', () => {
+    expect(issues(without(live, 'decision'))).toContain('decision');
+    expect(issues({ ...live, decision: { ...(live.decision as object), why: ' ' } })).toContain('decision.why');
+    expect(issues({ ...live, decision: { ...(live.decision as object), point: '' } })).toContain('decision.point');
+    expect(issues({ ...live, decision: { ...(live.decision as object), extra: 'x' } })).toContain('(unknown key: extra)');
+  });
+
+  test('without a stack line, or with an empty or multi-line one, is rejected', () => {
+    expect(issues(without(live, 'stack'))).toContain('stack');
+    expect(issues({ ...live, stack: '  ' })).toContain('stack');
+    expect(issues({ ...live, stack: 'one\ntwo' })).toContain('stack');
+  });
+
   test('evidence must be https', () => {
     const evidence = [{ kind: 'repo', label: 'Repo', url: 'http://example.com/x' }];
     expect(issues({ ...live, evidence })).toContain('evidence.0.url');
@@ -72,6 +85,11 @@ test.describe('in-progress', () => {
 
   test('with a mockup is rejected', () => {
     expect(issues({ ...inProgress, mockups: ['a.png'] })).toContain('(unknown key: mockups)');
+  });
+
+  test('with a decision or a stack line is rejected', () => {
+    expect(issues({ ...inProgress, decision: live.decision })).toContain('(unknown key: decision)');
+    expect(issues({ ...inProgress, stack: 'Astro' })).toContain('(unknown key: stack)');
   });
 
   test('with evidence or a description (completion claims) is rejected', () => {
@@ -106,6 +124,8 @@ test('flipping azure to live with the live fields parses with no code change', (
     title: inProgress.title,
     status: 'live',
     description: 'Controls enforced as Deny-mode guardrails.',
+    decision: live.decision,
+    stack: 'Bicep, GitHub Actions, Azure Policy.',
     evidence: live.evidence,
     aiNote: live.aiNote,
   };

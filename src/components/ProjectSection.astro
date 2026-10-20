@@ -1,15 +1,21 @@
 ---
-// One project on Landing. The head row is shared; the body switches on status, so the Live
-// branch is the only part Story 1.8 extends. An optional slot holds the bridge sentence.
+// One project on Landing. The head row is shared; the body switches on status. The Live card
+// reads everything from projects.json. An optional slot holds the bridge sentence.
 import type { Project } from '../config/projects-schema.ts';
 import StatusBadge from './StatusBadge.astro';
 import ScopeCard from './ScopeCard.astro';
+import ExternalLink from './ExternalLink.astro';
+import AiNote from './AiNote.astro';
 
 interface Props {
   project: Project;
 }
 
 const { project } = Astro.props;
+const evidenceUrl = (kind: 'live-tool' | 'repo') =>
+  project.status === 'live' ? project.evidence.find((e) => e.kind === kind)?.url : undefined;
+const liveUrl = evidenceUrl('live-tool');
+const repoUrl = evidenceUrl('repo');
 ---
 
 <section id={project.anchor} data-section={project.id} class="project">
@@ -24,6 +30,28 @@ const { project } = Astro.props;
     ) : (
       <div class="project__card">
         <p class="project__description">{project.description}</p>
+        <p class="project__decision">
+          <span class="project__decision-label">A decision I'd point to</span>
+          {project.decision.point} {project.decision.why}
+        </p>
+        <p class="project__stack">{project.stack}</p>
+        {
+          (liveUrl || repoUrl) && (
+            <div class="project__buttons">
+              {liveUrl && (
+                <ExternalLink class="btn btn--primary" href={liveUrl}>
+                  Open live tool
+                </ExternalLink>
+              )}
+              {repoUrl && (
+                <ExternalLink class="btn btn--ghost" href={repoUrl}>
+                  View repo
+                </ExternalLink>
+              )}
+            </div>
+          )
+        }
+        <AiNote note={project.aiNote} />
       </div>
     )
   }
@@ -73,6 +101,38 @@ const { project } = Astro.props;
 
   .project__description {
     margin: 0;
+  }
+
+  .project__decision {
+    max-width: 38em;
+    margin: var(--space-4) 0 0;
+  }
+
+  .project__decision-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-family: var(--type-label-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: var(--type-label-line-height);
+    letter-spacing: var(--type-label-letter-spacing);
+    text-transform: uppercase;
+  }
+
+  .project__stack {
+    margin: var(--space-4) 0 0;
+    color: var(--color-text-muted);
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+    line-height: var(--type-meta-line-height);
+  }
+
+  .project__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: var(--space-5) 0;
   }
 
   /* The bridge sentence arrives through the slot. */

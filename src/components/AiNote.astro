@@ -1,0 +1,78 @@
+---
+// The "How I used AI" disclosure. A native <details>, closed by default, with no `open`
+// attribute and no stored state, so it toggles with JS off and is closed again on reload.
+// The three parts come from projects.json.
+import type { Project } from '../config/projects-schema.ts';
+
+interface Props {
+  note: Extract<Project, { status: 'live' }>['aiNote'];
+}
+
+const { note } = Astro.props;
+---
+
+<details class="ai-note">
+  <summary class="ai-note__summary">How I used AI</summary>
+  <div class="ai-note__body">
+    <p><strong>What I used it for.</strong> {note.usedFor}</p>
+    <p><strong>What it got wrong.</strong> {note.gotWrong}</p>
+    <p><strong>What I corrected, and why.</strong> {note.corrected}</p>
+  </div>
+</details>
+
+<style>
+  .ai-note {
+    background: var(--color-surface-sunken);
+    border-radius: var(--radius-xl);
+  }
+
+  .ai-note__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 24px;
+    padding: 16px 20px;
+    color: var(--color-text-primary);
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .ai-note__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ai-note__summary::before {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-top: 2px solid var(--color-text-muted);
+    border-right: 2px solid var(--color-text-muted);
+    transform: rotate(45deg);
+  }
+
+  .ai-note[open] > .ai-note__summary::before {
+    transform: rotate(135deg);
+  }
+
+  .ai-note__body {
+    padding: 0 20px 16px;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  .ai-note__body p {
+    margin: 0 0 var(--space-3);
+  }
+
+  .ai-note__body p:last-child {
+    margin-bottom: 0;
+  }
+
+  .ai-note__body strong {
+    display: block;
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+</style>

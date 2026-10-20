@@ -19,6 +19,11 @@
     "title": "NIST 800-53 browser",
     "status": "live",
     "description": "A web tool for working through NIST 800-53 controls. It asks for a decision and a rationale on each organization-defined parameter, keeps the control text verbatim, and will not mark a control compliant until those decisions are made. It also provides an ISO 27001 crosswalk and OSCAL export.",
+    "decision": {
+      "point": "A control can't be marked compliant while any of its parameters are undecided.",
+      "why": "A compliant status with open parameters would claim something the tool cannot back up. Refusing keeps progress honest, and each parameter needs a recorded decision and rationale."
+    },
+    "stack": "Astro 7 static site, Pagefind search, no backend; data stays in the browser (localStorage).",
     "evidence": [
       {
         "kind": "live-tool",

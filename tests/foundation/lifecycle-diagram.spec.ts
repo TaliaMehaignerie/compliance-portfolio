@@ -99,8 +99,8 @@ test.describe('lifecycle diagram', () => {
   test('hover gives an accent border; keyboard focus adds the 2px focus ring at offset 2px', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    const accent = await page.evaluate(resolveColor('var(--color-accent)'));
-    const ring = await page.evaluate(resolveColor('var(--color-focus-ring)'));
+    const accent = (await page.evaluate(resolveColor('var(--color-accent)'))) as string;
+    const ring = (await page.evaluate(resolveColor('var(--color-focus-ring)'))) as string;
     const node = page.locator('nav.life a.node').nth(1);
 
     await expect(node).not.toHaveCSS('border-top-color', accent);

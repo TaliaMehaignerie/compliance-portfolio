@@ -54,6 +54,8 @@ for (const { route } of pages) {
       const page = await context.newPage();
       await page.goto(pageUrl(targets.default, route), { waitUntil: 'networkidle' });
       await page.evaluate(() => document.fonts.ready);
+      // Closed disclosures render no text boxes, so open them to sample their body text too.
+      await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
 
       const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       const failures: string[] = [];

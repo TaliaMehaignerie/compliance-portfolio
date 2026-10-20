@@ -64,7 +64,7 @@ test.describe('project sections', () => {
     }
   });
 
-  test('live shell: stage, title, Live badge, description only; no AI note text', async ({ page }) => {
+  test('live shell: stage, title, Live badge and description', async ({ page }) => {
     await page.goto('/');
     const data = byId('nist-browser') as Live;
     const section = page.locator('#nist-browser');
@@ -72,9 +72,7 @@ test.describe('project sections', () => {
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
     await expect(section.locator('.project__description')).toHaveText(data.description);
-    await expect(section.locator('dl, details, img, button, a')).toHaveCount(0);
-    const text = await section.innerText();
-    for (const value of Object.values(data.aiNote)) expect(text).not.toContain(value);
+    await expect(section.locator('dl, img')).toHaveCount(0);
   });
 
   test('badge: dot, label, 1px border at 40% of the status color, sunken fill at 75%', async ({ page }) => {

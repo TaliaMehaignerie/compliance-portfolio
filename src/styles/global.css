@@ -81,3 +81,47 @@ a:hover {
   white-space: nowrap;
   border: 0;
 }
+
+/* Buttons (UX-DR10). Used on anchors, so the hover colors are set here to beat the global a:hover. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  /* A flex container trims the glyph's leading space, so the gap restores it. */
+  gap: 0.3em;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.btn--primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.btn--primary:hover {
+  background: var(--color-accent-hover);
+  color: var(--color-on-accent);
+}
+
+.btn--ghost {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-surface-sunken) 55%, transparent);
+  color: var(--color-accent);
+}
+
+.btn--ghost:hover {
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-hover);
+}
+
+/* The hidden "opens in new tab" text sits where the button's text ends, over the padding or the
+   card behind it. It paints nothing, but verify's contrast sampler would measure it there; zero
+   size keeps it in the accessible name and out of that measurement. */
+.btn .visually-hidden {
+  font-size: 0;
+}
