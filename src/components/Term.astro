@@ -1,0 +1,99 @@
+---
+// A jargon marker: a dotted-underline button that opens a native popover holding the definition.
+// Works with JS off (popovertarget); src/enhancements/core/toggletip.ts only adds focus, hover and
+// blur behavior on top. `scope` is the data-section it sits in, which keeps ids unique because
+// only the first marker per term in a section becomes a toggletip.
+
+interface Props {
+  id: string;
+  text: string;
+  term: string;
+  definition: string;
+  scope: string;
+}
+
+const { id, text, term, definition, scope } = Astro.props;
+const popoverId = `term-${scope}-${id}`;
+const anchor = `--${popoverId}`;
+---
+
+<span class="term"><button type="button" class="term__btn" popovertarget={popoverId} style={`anchor-name: ${anchor}`}>{text}</button><span class="term__pop" id={popoverId} popover="auto" role="status" style={`position-anchor: ${anchor}`}><span class="term__name">{term}</span> — {definition}</span></span>
+
+<script>
+  import '../enhancements/core/toggletip.ts';
+</script>
+
+<style>
+  .term__btn {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-decoration: underline dotted var(--color-text-muted) 1.5px;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .term__btn:hover,
+  .term__btn:has(+ .term__pop:popover-open) {
+    color: var(--color-accent-hover);
+  }
+
+  .term__btn:has(+ .term__pop:popover-open) {
+    text-decoration-color: var(--color-accent);
+  }
+
+  /* Native popover: it sits in the top layer, so it floats over the following lines and never
+     moves layout. Without anchor positioning it stays centered in the viewport. */
+  .term__pop {
+    box-sizing: border-box;
+    inset: 0;
+    margin: auto;
+    width: max-content;
+    max-width: min(30em, calc(100vw - 2 * var(--margin-mobile)));
+    height: fit-content;
+    padding: var(--space-3) var(--space-4);
+    overflow: visible;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-primary);
+    box-shadow: var(--shadow-popover);
+    font-family: var(--type-body-sm-family);
+    font-size: var(--type-body-sm-size);
+    font-weight: var(--type-body-sm-weight);
+    line-height: var(--type-body-sm-line-height);
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    z-index: var(--z-popover);
+  }
+
+  .term__name {
+    color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  /* Below the term, centered on it and kept inside the viewport margins; above it when there is
+     no room below. */
+  @supports (anchor-name: --a) {
+    .term__pop {
+      inset: auto;
+      inset-inline: var(--margin-mobile);
+      top: calc(anchor(bottom) + var(--space-2));
+      margin: 0;
+      justify-self: anchor-center;
+      position-try-fallbacks: --term-above;
+    }
+
+    @position-try --term-above {
+      top: auto;
+      bottom: calc(anchor(top) + var(--space-2));
+    }
+  }
+</style>

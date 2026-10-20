@@ -11,6 +11,9 @@ export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   build: { format: 'directory' },
+  // Astro inlines small scripts by default. Enhancement modules must ship as external files so the
+  // motion gate stays the only inline script on the page.
+  vite: { build: { assetsInlineLimit: 0 } },
   fonts: [
     {
       provider: fontProviders.fontsource(),

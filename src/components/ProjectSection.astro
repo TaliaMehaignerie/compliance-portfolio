@@ -6,14 +6,31 @@ import StatusBadge from './StatusBadge.astro';
 import ScopeCard from './ScopeCard.astro';
 import ExternalLink from './ExternalLink.astro';
 import AiNote from './AiNote.astro';
+import Term from './Term.astro';
+import { getCollection } from 'astro:content';
+import { splitTerms, type Glossary } from '../config/term-markup.ts';
 
 interface Props {
   project: Project;
 }
 
 const { project } = Astro.props;
+
+// Jargon markers in this section's copy. The set is this section's own, so a term is a toggletip
+// only at its first use here and plain text after that; the next section starts fresh.
+const glossary: Glossary = new Map(
+  (await getCollection('glossary')).map((entry) => [entry.data.id, entry.data]),
+);
+const seen = new Set<string>();
+const terms = (text: string) => splitTerms(text, glossary, seen);
 const evidenceUrl = (kind: 'live-tool' | 'repo') =>
   project.status === 'live' ? project.evidence.find((e) => e.kind === kind)?.url : undefined;
+// Split in reading order, so the first marker in the card is the one that becomes a toggletip.
+const live = project.status === 'live' ? project : undefined;
+const description = live && terms(live.description);
+const decisionPoint = live && terms(live.decision.point);
+const decisionWhy = live && terms(live.decision.why);
+const stack = live && terms(live.stack);
 const liveUrl = evidenceUrl('live-tool');
 const repoUrl = evidenceUrl('repo');
 ---
@@ -26,15 +43,20 @@ const repoUrl = evidenceUrl('repo');
   </div>
   {
     project.status === 'in-progress' ? (
-      <ScopeCard project={project} />
+      <ScopeCard project={project} glossary={glossary} seen={seen} />
     ) : (
       <div class="project__card">
-        <p class="project__description">{project.description}</p>
+        <p class="project__description">
+          {description!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+        </p>
         <p class="project__decision">
           <span class="project__decision-label">A decision I'd point to</span>
-          {project.decision.point} {project.decision.why}
+          {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}{' '}
+          {decisionWhy!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
-        <p class="project__stack">{project.stack}</p>
+        <p class="project__stack">
+          {stack!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+        </p>
         {
           (liveUrl || repoUrl) && (
             <div class="project__buttons">

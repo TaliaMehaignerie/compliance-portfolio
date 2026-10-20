@@ -2,12 +2,20 @@
 // The honest card for work that is not built yet. Stage, goal and deliverables come from
 // projects.json; only the closing "Not built yet." note is fixed copy.
 import type { Project } from '../config/projects-schema.ts';
+import { splitTerms, type Glossary } from '../config/term-markup.ts';
+import Term from './Term.astro';
 
 interface Props {
   project: Extract<Project, { status: 'in-progress' }>;
+  glossary: Glossary;
+  // The section's own seen set: a term is a toggletip only at its first use in the section.
+  seen: Set<string>;
 }
 
-const { project } = Astro.props;
+const { project, glossary, seen } = Astro.props;
+// Split in reading order, so the first marker in the card is the one that becomes a toggletip.
+const goal = splitTerms(project.goal, glossary, seen);
+const planned = project.planned.map((item) => splitTerms(item, glossary, seen));
 ---
 
 <div class="scope">
@@ -15,11 +23,15 @@ const { project } = Astro.props;
     <dt>Stage</dt>
     <dd>{project.stage}</dd>
     <dt>Goal</dt>
-    <dd>{project.goal}</dd>
+    <dd>{goal.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</dd>
     <dt>Planned</dt>
     <dd>
       <ul class="scope__deliverables">
-        {project.planned.map((item) => <li>{item}</li>)}
+        {
+          planned.map((item) => (
+            <li>{item.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</li>
+          ))
+        }
       </ul>
     </dd>
   </dl>

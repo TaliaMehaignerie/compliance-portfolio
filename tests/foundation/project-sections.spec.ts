@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { Project } from '../../src/config/projects-schema.ts';
+import { shown } from './shown-text.ts';
 
 type Scope = Extract<Project, { status: 'in-progress' }>;
 type Live = Extract<Project, { status: 'live' }>;
@@ -45,12 +46,18 @@ test.describe('project sections', () => {
       await expect(section.locator('dt')).toHaveText(['Stage', 'Goal', 'Planned']);
       const dd = section.locator('dd');
       await expect(dd.nth(0)).toHaveText(data.stage);
-      await expect(dd.nth(1)).toHaveText(data.goal);
-      await expect(dd.nth(2).locator('li')).toHaveText(data.planned);
+      await expect(dd.nth(1)).toHaveText(shown(data.goal), { useInnerText: true });
+      // innerText: a closed toggletip's definition is in the DOM but not on screen.
+      await expect(dd.nth(2).locator('li')).toHaveText(data.planned.map(shown), { useInnerText: true });
       await expect(section.locator('.scope__note')).toHaveText(
         "Not built yet. I'll replace this card with the finished project when it is done.",
       );
-      await expect(section.locator('img, picture, svg, details, button, a')).toHaveCount(0);
+      await expect(section.locator('img, picture, svg, details, a')).toHaveCount(0);
+      // The only controls are toggletips for marked jargon; each is a plain button.
+      // A term repeated in one section is a toggletip only the first time, so count distinct ids.
+      const ids = [...[data.goal, ...data.planned].join(' ').matchAll(/\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g)].map((m) => m[1]!.trim());
+      await expect(section.locator('button')).toHaveCount(new Set(ids).size);
+      await expect(section.locator('button:not([popovertarget])')).toHaveCount(0);
       await expect(section).not.toContainText(/\bAI\b/);
     }
   });
@@ -71,7 +78,7 @@ test.describe('project sections', () => {
     await expect(section.locator('.project__stage')).toHaveText(data.stage);
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
-    await expect(section.locator('.project__description')).toHaveText(data.description);
+    await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
     await expect(section.locator('dl, img')).toHaveCount(0);
   });
 
@@ -213,7 +220,9 @@ test.describe('project sections, JS off', () => {
       await expect(page.locator(`#${id} .badge`)).toBeVisible();
     }
     await expect(page.locator('#gap-analysis dl')).toBeVisible();
-    await expect(page.locator('#nist-browser .project__description')).toHaveText((byId('nist-browser') as Live).description);
+    await expect(page.locator('#nist-browser .project__description')).toHaveText(shown((byId('nist-browser') as Live).description), {
+      useInnerText: true,
+    });
     await expect(page.locator('p.bridge')).toHaveCount(2);
   });
 });

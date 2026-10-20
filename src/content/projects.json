@@ -18,7 +18,7 @@
     "stage": "Manage",
     "title": "NIST 800-53 browser",
     "status": "live",
-    "description": "A web tool for working through NIST 800-53 controls. It asks for a decision and a rationale on each organization-defined parameter, keeps the control text verbatim, and will not mark a control compliant until those decisions are made. It also provides an ISO 27001 crosswalk and OSCAL export.",
+    "description": "A web tool for working through NIST 800-53 controls. It asks for a decision and a rationale on each [[organization-defined parameter|odp]], keeps the control text verbatim, and will not mark a control compliant until those decisions are made. It also provides an [[iso-27001]] crosswalk and [[oscal]] export.",
     "decision": {
       "point": "A control can't be marked compliant while any of its parameters are undecided.",
       "why": "A compliant status with open parameters would claim something the tool cannot back up. Refusing keeps progress honest, and each parameter needs a recorded decision and rationale."
@@ -51,7 +51,7 @@
     "goal": "Turn NIST controls into Azure guardrails that block noncompliant resources, with a recorded denial as proof.",
     "planned": [
       "Infrastructure as code with an automated deployment pipeline",
-      "Azure Policy definitions in Deny mode, mapped to NIST controls",
+      "Azure Policy definitions in [[deny-mode]], mapped to NIST controls",
       "A recorded denial of a noncompliant deployment, with before and after evidence"
     ]
   }

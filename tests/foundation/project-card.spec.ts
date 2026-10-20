@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import type { Project } from '../../src/config/projects-schema.ts';
+import { shown } from './shown-text.ts';
 
 type Live = Extract<Project, { status: 'live' }>;
 
@@ -46,10 +47,10 @@ test.describe('manage project card', () => {
     await expect(section.locator('.project__stage')).toHaveText(data.stage);
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
-    await expect(section.locator('.project__description')).toHaveText(data.description);
-    await expect(section.locator('.project__decision')).toContainText(data.decision.point);
-    await expect(section.locator('.project__decision')).toContainText(data.decision.why);
-    await expect(section.locator('.project__stack')).toHaveText(data.stack);
+    await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
+    await expect(section.locator('.project__decision')).toContainText(shown(data.decision.point), { useInnerText: true });
+    await expect(section.locator('.project__decision')).toContainText(shown(data.decision.why), { useInnerText: true });
+    await expect(section.locator('.project__stack')).toHaveText(shown(data.stack), { useInnerText: true });
 
     const tops = await section.evaluate((el) => {
       const top = (s: string) => el.querySelector(s)!.getBoundingClientRect().top;
