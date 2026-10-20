@@ -1,0 +1,11 @@
+---
+// A link that opens in a new tab. The glyph is decorative; the hidden text puts
+// "opens in new tab" into the accessible name.
+interface Props extends astroHTML.JSX.AnchorHTMLAttributes {
+  href: string;
+}
+
+const { href, ...rest } = Astro.props;
+---
+
+<a {...rest} href={href} target="_blank" rel="noopener noreferrer"><slot /><span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in new tab)</span></a>

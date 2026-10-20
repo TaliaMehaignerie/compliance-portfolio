@@ -81,6 +81,17 @@ export function checkInternalLinks(options: { route: string; html: string; base:
   return failures;
 }
 
+// LinkedIn answers automated requests with 999 (or 403) whatever the profile, so for linkedin.com
+// alone those two statuses count as reachable. Every other host and status still fails.
+function isLinkedIn(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'linkedin.com' || host.endsWith('.linkedin.com');
+  } catch {
+    return false;
+  }
+}
+
 // HEAD first, then GET; a non-2xx answer or a timeout (10s) fails the link.
 export async function checkExternalLink(
   url: string,
@@ -100,5 +111,6 @@ export async function checkExternalLink(
       error = e instanceof Error ? e.message : String(e);
     }
   }
+  if (isLinkedIn(url) && !error && (status === 999 || status === 403)) return null;
   return `external link ${url} failed: ${error || `HTTP ${status}`}`;
 }

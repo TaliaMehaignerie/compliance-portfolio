@@ -82,6 +82,28 @@ test.describe('external links', () => {
     expect(await checkExternalLink('https://example.com/', fetchImpl)).toBeNull();
   });
 
+  // Response cannot carry status 999, so the stub returns the few fields checkExternalLink reads.
+  const rawAnswer = (status: number): typeof fetch => (async () => ({ ok: status >= 200 && status < 300, status, body: null })) as unknown as typeof fetch;
+
+  test('linkedin.com answering 999 or 403 passes; other statuses and other hosts still fail', async () => {
+    const profile = 'https://www.linkedin.com/in/someone/';
+    expect(await checkExternalLink(profile, rawAnswer(999))).toBeNull();
+    expect(await checkExternalLink(profile, rawAnswer(403))).toBeNull();
+    expect(await checkExternalLink(profile, rawAnswer(404))).toContain('HTTP 404');
+    expect(await checkExternalLink('https://example.com/', rawAnswer(999))).toContain('HTTP 999');
+    expect(await checkExternalLink('https://example.com/', rawAnswer(403))).toContain('HTTP 403');
+    expect(await checkExternalLink('https://notlinkedin.com/', rawAnswer(999))).toContain('HTTP 999');
+    expect(await checkExternalLink('https://linkedin.com.evil.example/', rawAnswer(999))).toContain('HTTP 999');
+
+    // HEAD answers 999, then GET fails outright: the network error counts, not the earlier status.
+    let calls = 0;
+    const headThenError = (async () => {
+      if (calls++ === 0) return { ok: false, status: 999, body: null };
+      throw new Error('connection reset');
+    }) as unknown as typeof fetch;
+    expect(await checkExternalLink(profile, headThenError)).toContain('connection reset');
+  });
+
   test('a network error or timeout fails', async () => {
     const fetchImpl = (async () => {
       throw new Error('timed out');

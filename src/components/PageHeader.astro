@@ -1,0 +1,49 @@
+---
+import { contact } from '../config/contact.ts';
+import { url } from '../config/url.ts';
+import ExternalLink from './ExternalLink.astro';
+---
+
+<header class="page-header">
+  <span class="page-header__name">{contact.name}</span>
+  <nav class="page-header__links" aria-label="Page">
+    <a href={`mailto:${contact.email}`}>Email</a>
+    <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
+    <a href={url('/about/')}>About</a>
+  </nav>
+</header>
+
+<style>
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding: 22px 0 0;
+    margin: 0 0 44px;
+  }
+
+  .page-header__name {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .page-header__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    font-weight: 500;
+  }
+
+  @media (max-width: 560px) {
+    .page-header {
+      padding-top: var(--space-4);
+      margin-bottom: 40px;
+    }
+
+    .page-header__links {
+      gap: 0 var(--space-4);
+    }
+  }
+</style>

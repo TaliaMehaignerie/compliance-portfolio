@@ -53,6 +53,6 @@ Flags live in `src/config/flags.ts` and stay `false` until their epic lands. The
 ## Repo rules
 
 - **gitleaks guards every commit.** `.githooks/pre-commit` runs gitleaks on the staged changes and blocks the commit on any finding. If `.tools/gitleaks` is missing the commit is blocked too. Do not bypass the hook.
-- **Commits use the GitHub noreply address only:** `131398577+TaliaMehaignerie@users.noreply.github.com`. Set it in this repo's local config (`git config user.email ...`), never the global config. No real personal email, tenant or subscription IDs, or secrets in the repo.
+- **Commits use the GitHub noreply address only:** `131398577+TaliaMehaignerie@users.noreply.github.com`. Set it in this repo's local config (`git config user.email ...`), never the global config. The one exception to "no personal identifiers" is the public contact address on the site, which lives only in `src/config/contact.ts`. No other personal email, tenant or subscription IDs, or secrets in the repo.
 - **Exact dependency versions.** No `^` or `~`; `package-lock.json` is committed; no UI framework.
 - **Every internal URL goes through the helper** in `src/config/url.ts`, built over `base` from `src/config/site.ts`. No hard-coded root-relative links.
