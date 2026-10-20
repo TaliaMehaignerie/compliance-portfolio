@@ -6,6 +6,11 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
+/* In-page jumps glide only under full motion; reduced motion and JS off (no attribute) jump. */
+html[data-motion='full'] {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   min-height: 100vh;

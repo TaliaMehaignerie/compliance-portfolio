@@ -1,0 +1,131 @@
+---
+// The lifecycle map: one link node per project, in the order given. Stage, title and status all
+// come from projects.json, so the diagram always agrees with the section badges.
+import type { Project } from '../config/projects-schema.ts';
+import { url } from '../config/url.ts';
+import StatusBadge from './StatusBadge.astro';
+
+interface Props {
+  projects: Project[];
+}
+
+const { projects } = Astro.props;
+---
+
+<nav class="life" aria-label="Project lifecycle">
+  <ol class="life__list">
+    {
+      projects.map((project, index) => (
+        <>
+          {index > 0 && (
+            <li class="life__arrow" aria-hidden="true">
+              <svg viewBox="0 0 28 12" width="28" height="12">
+                <path
+                  d="M1 6 H25 M20 1.5 L25.5 6 L20 10.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </li>
+          )}
+          <li class="life__item">
+            <a class="node" href={url(`#${project.anchor}`)}>
+              <span class="node__stage">{project.stage}</span>
+              <span class="node__name">{project.title}</span>
+              <StatusBadge status={project.status} />
+            </a>
+          </li>
+        </>
+      ))
+    }
+  </ol>
+</nav>
+
+<style>
+  .life {
+    margin: 28px 0 0;
+  }
+
+  .life__list {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .life__item {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .life__arrow {
+    flex: none;
+    align-self: center;
+    line-height: 0;
+    color: var(--color-text-muted);
+  }
+
+  .node {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
+
+  .node:hover,
+  .node:focus-visible {
+    border-color: var(--color-accent);
+    color: var(--color-text-primary);
+  }
+
+  .node__stage {
+    color: var(--color-accent);
+    font-family: var(--type-label-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: var(--type-label-line-height);
+    letter-spacing: var(--type-label-letter-spacing);
+    text-transform: uppercase;
+  }
+
+  /* Three narrow columns just above the phone breakpoint cannot hold a one-line badge. */
+  .node :global(.badge) {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .node__name {
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 560px) {
+    .life__list {
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .life__arrow {
+      margin: 4px 0;
+      transform: rotate(90deg);
+    }
+
+    .node__name {
+      font-size: var(--type-body-mobile-size);
+    }
+  }
+</style>
