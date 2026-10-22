@@ -288,7 +288,7 @@ test.describe('no gitleaks', () => {
     expect(findGitleaks('anywhere', () => false)).toBeNull();
     const failures = runGitleaks(join(tmpdir(), 'no-such-project-root'), ['src']);
     expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain('README.md');
+    expect(failures[0]).toContain('docs/DEVELOPMENT.md');
   });
 
   test('a secret in a scanned folder is reported; a clean folder passes', () => {

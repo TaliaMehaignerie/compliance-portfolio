@@ -11,7 +11,7 @@ export function findGitleaks(root: string, exists: (path: string) => boolean = e
 }
 
 export function missingGitleaksMessage(): string {
-  return 'gitleaks is not installed in .tools/. See README.md (Setup) to install gitleaks 8.30.1.';
+  return 'gitleaks is not installed in .tools/. See docs/DEVELOPMENT.md (Setup) to install gitleaks 8.30.1.';
 }
 
 // One failure string per scanned folder with findings (or per problem running the scanner).

@@ -1,4 +1,4 @@
-# Portfolio site
+# Portfolio site: development
 
 Static Astro site. Private repo until launch.
 
