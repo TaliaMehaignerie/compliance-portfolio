@@ -12,3 +12,6 @@ verify-screenshots/
 .DS_Store
 playwright-report/
 test-results/
+# temp folders of an interrupted `npm run capture-demo`
+src/assets/.demo-next-*/
+src/assets/.demo-prev-*/

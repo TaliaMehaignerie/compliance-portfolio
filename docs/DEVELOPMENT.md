@@ -30,6 +30,7 @@ Then install the secret scanner (gitleaks 8.30.1) into the gitignored `.tools/` 
 | `npm run preview` | Serve the build |
 | `npm run check` | `astro check` (types) |
 | `npm run verify` | The launch-bar checks (see below) |
+| `npm run capture-demo` | Recapture the NIST demo frames from the live tool (see below; needs network) |
 | `npm test` | Builds, serves `astro preview` on port 4322 and runs the Playwright shell tests (one-time: `npx playwright install chromium`) |
 
 Build under a subpath with `BASE=/portfolio/ npm run build`. In Git Bash on Windows, prefix `MSYS_NO_PATHCONV=1` so the shell does not rewrite the path. In PowerShell: `$env:BASE='/portfolio/'; npm run build; Remove-Item Env:BASE`.
@@ -42,13 +43,24 @@ Build under a subpath with `BASE=/portfolio/ npm run build`. In Git Bash on Wind
 - gitleaks on `src`, `public`, `scripts`, `tests` and every build folder, and EXIF or XMP metadata in any image;
 - raw colors, raw z-index and `@media` widths outside `breakpoints.ts`;
 - the same visible text with JS on and off, and in the default and all-flags-off builds, and no `data-scenery-*`, `data-cat-*` or `data-egg*` hooks while a flag is off;
-- text contrast of at least 4.5:1, sampled from screenshots at five scroll positions at 1280px and 390px.
+- text contrast of at least 4.5:1, sampled from screenshots at five scroll positions at 1280px and 390px;
+- the demo manifest: all seven beats have a frame, every frame is from one run and one tool commit, no stale frames, and that commit is the one the live tool is serving now (needs network).
 
 It writes 390px-phone, reduced-motion and JS-off screenshots of every page to `verify-screenshots/` (gitignored) for you to look at.
 
 **A passing `npm run verify` plus manual testing on a real phone is required before any deploy.** Verify cannot judge layout, feel or copy.
 
 Flags live in `src/config/flags.ts` and stay `false` until their epic lands. The build fails if `easterEgg` is true while `cat` is false.
+
+## NIST demo frames
+
+`npm run capture-demo` drives the live NIST tool through the seven AC-2(3) demo beats in a fresh browser session, checks the tool's state at each beat, scans every page for IDs and secrets, and replaces `src/assets/demo/` with seven cropped PNGs plus `manifest.json`. It takes about 15 seconds and needs network (the live tool and the public GitHub API, which gives the deployed commit; set `GITHUB_TOKEN` if you hit the rate limit).
+
+- **Never edit a frame or the manifest by hand, and never recapture one frame.** A refresh always replaces all seven, from one run and one tool commit.
+- **Re-run it whenever the NIST tool is redeployed.** `npm run verify` fails with "frames captured from another tool commit" until you do.
+- The values typed into the tool (two ODP decisions with rationales, one evidence note) are in `scripts/demo-values.json`. They are generic and interim; replace them with values from the gap analysis once it exists. Keep each to about 60 characters, because the tool's text boxes are two lines tall and clip anything longer in the frame.
+- A failed or aborted run (a failed check, sensitive text on a page, the tool redeployed mid-run, no network) leaves the previous frames and manifest untouched. A run killed mid-swap (Ctrl-C) is repaired at the start of the next one, which restores the old frames and clears the hidden `.demo-next-*` and `.demo-prev-*` folders.
+- Beat ids live in `src/config/demo-beats.ts`. The browser steps are in `scripts/capture-demo.ts`; the tool-state checks are in `scripts/lib/beat-checks.ts`. If the tool's wording or layout changes, the run aborts at the beat that no longer holds, which means the script needs updating, not that the check should be loosened.
 
 ## Repo rules
 

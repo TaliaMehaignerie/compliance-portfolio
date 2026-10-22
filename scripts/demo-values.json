@@ -1,0 +1,15 @@
+{
+  "_note": "Interim values typed into the live tool during `npm run capture-demo`, only ever into a discarded browser session. Generic wording, no company data. Keep each to about 60 characters: the tool's text boxes are two lines tall and would clip a longer one in the frame. Replace with values from the gap analysis once it exists, then re-run the capture.",
+  "baseline": "moderate",
+  "odps": [
+    {
+      "value": "1 business day",
+      "rationale": "Next business day limits exposure and lets managers confirm."
+    },
+    {
+      "value": "90 days",
+      "rationale": "Spares quarterly-task accounts; still limits stale access."
+    }
+  ],
+  "evidenceNote": "Account management procedure, section 4."
+}

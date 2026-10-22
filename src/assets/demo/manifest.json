@@ -1,0 +1,54 @@
+{
+  "runId": "20261022T203406Z",
+  "frames": [
+    {
+      "beat": "odp-decided",
+      "file": "01-odp-decided.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "value-in-text",
+      "file": "02-value-in-text.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "hard-block",
+      "file": "03-hard-block.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "second-odp-decided",
+      "file": "04-second-odp-decided.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "status-advances",
+      "file": "05-status-advances.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "evidence-recorded",
+      "file": "06-evidence-recorded.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    },
+    {
+      "beat": "dashboard-rises",
+      "file": "07-dashboard-rises.png",
+      "runId": "20261022T203406Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-10-22"
+    }
+  ]
+}

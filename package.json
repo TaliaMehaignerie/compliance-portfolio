@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "playwright test",
-    "verify": "node scripts/verify.ts"
+    "verify": "node scripts/verify.ts",
+    "capture-demo": "node scripts/capture-demo.ts"
   },
   "dependencies": {
     "astro": "7.4.0"
