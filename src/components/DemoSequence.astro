@@ -37,7 +37,7 @@ const steps = beats.map((beat, i) => {
 <section class="demo" aria-label="Demo of the live tool" data-demo-root data-avoid>
   <div class="demo__bar" data-demo-bar>
     <p class="demo__title" data-demo-title>Demo of the live tool · {steps.length} steps</p>
-    <a class="demo__skip" href={`#${skipTo}`}>Skip demo</a>
+    <a class="demo__skip" href={`#${skipTo}`} data-demo-skip>Skip demo</a>
   </div>
   <ol class="demo__steps" role="list" data-demo-steps>
     {

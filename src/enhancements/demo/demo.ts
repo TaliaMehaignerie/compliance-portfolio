@@ -4,11 +4,16 @@
 // the section's height never changes and deep links do not shift. Beats come only from the static
 // DOM; this module imports no content data.
 // `data-demo-ready` is set last, once the stage is built; any failure undoes everything.
+import { demoFinalBeatEvent } from '../events.ts';
 import { beatIndex } from './progress.ts';
 
 const readyAttribute = 'data-demo-ready';
 const barText = 'Demo of the live tool · plays as you scroll';
 const hardBlockId = 'hard-block';
+// After "Skip demo" the final beat is held until scrolling has been quiet for skipHoldMs; the first
+// wait is longer, to give the smooth scroll time to start.
+const skipHoldMs = 150;
+const skipStartMs = 400;
 
 type Beat = { id: string; label: string; caption: string; image: HTMLImageElement };
 
@@ -28,10 +33,13 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return el;
 }
 
-// Returns a teardown. Throws nothing: on failure it has already undone its own work.
+// Returns `leave`, which reverts the section to the static sequence and keeps the reader on the
+// beat they were on. Throws nothing: if building fails it has already undone its own work, and
+// `leave` is then a no-op.
 export function enhance(root: HTMLElement): () => void {
   let stage: HTMLElement | null = null;
   let stopListening = () => {};
+  let placeOf: () => { line: number; index: number } | null = () => null;
   const teardown = () => {
     stopListening();
     stage?.remove();
@@ -83,6 +91,7 @@ export function enhance(root: HTMLElement): () => void {
 
     built.append(stageBar, shot, caption, tracker);
 
+    const last = beats.length - 1;
     let current = -1;
     function show(index: number) {
       if (index === current) return;
@@ -98,17 +107,65 @@ export function enhance(root: HTMLElement): () => void {
       });
     }
 
+    // Where the reader is in the demo: which beat the scroll position selects, and whether they are
+    // inside the stage's track at all.
+    function position(live: HTMLElement) {
+      const rect = root.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(live).top) || 0;
+      const scrolled = line - rect.top;
+      const range = rect.height - live.offsetHeight;
+      return { line, index: beatIndex(scrolled, range, beats.length), inside: scrolled >= 0 && scrolled <= range };
+    }
+
+    // "Skip demo" shows the final beat at once and holds it, silently, while the page scrolls past
+    // every beat on its way to the AI note; scrolling that has gone quiet ends the hold.
+    let holding = false;
+    let holdTimer = 0;
+    const rearm = (ms = skipHoldMs) => {
+      window.clearTimeout(holdTimer);
+      holdTimer = window.setTimeout(() => {
+        holding = false;
+        caption.setAttribute('aria-live', 'polite');
+        schedule();
+      }, ms);
+    };
+
     let frame = 0;
-    function update() {
+    // `announce` is false for the first look after building, so a reader already past the end when the
+    // demo arrives is not told they just reached it.
+    function update(announce: boolean) {
       frame = 0;
       if (!stage) return;
-      const rect = root.getBoundingClientRect();
-      const stickyLine = parseFloat(getComputedStyle(stage).top) || 0;
-      show(beatIndex(stickyLine - rect.top, rect.height - stage.offsetHeight, beats.length));
+      if (holding) {
+        show(last);
+        return;
+      }
+      const previous = current;
+      show(position(stage).index);
+      if (announce && current === last && previous !== last) document.dispatchEvent(new CustomEvent(demoFinalBeatEvent));
     }
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(() => update(true));
+    }
+    const onScroll = () => {
+      if (holding) rearm();
+      schedule();
     };
+    // A resize can change the beat but is not the reader scrolling, so it never sends the event.
+    const onResize = () => {
+      if (!frame) frame = requestAnimationFrame(() => update(false));
+    };
+    const onSkip = (event: MouseEvent) => {
+      // A new-tab or middle click leaves this page where it is, so there is nothing to hold for.
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      holding = true;
+      // The live region is off while the hold lasts, so the final caption is not read out as focus
+      // moves to the AI note.
+      caption.setAttribute('aria-live', 'off');
+      show(last);
+      rearm(skipStartMs);
+    };
+    const skip = stageBar.querySelector<HTMLElement>('[data-demo-skip]');
 
     // The first caption goes in before the live region is in the page, so it is not announced.
     show(0);
@@ -118,17 +175,38 @@ export function enhance(root: HTMLElement): () => void {
     root.setAttribute(readyAttribute, '');
     // The whole point is that the section does not move. If it did, undo it rather than shift links.
     if (Math.abs(root.offsetHeight - heightBefore) > 1) throw new Error('demo changed the section height');
-    update();
+    update(false);
 
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    skip?.addEventListener('click', onSkip);
     stopListening = () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      skip?.removeEventListener('click', onSkip);
+      window.clearTimeout(holdTimer);
       if (frame) cancelAnimationFrame(frame);
+    };
+    placeOf = () => {
+      // Mid-skip the page is already on its way to the AI note; do not scroll over that.
+      if (!stage || holding) return null;
+      const { line, index, inside } = position(stage);
+      return inside ? { line, index } : null;
     };
   } catch {
     teardown();
   }
-  return teardown;
+
+  return () => {
+    const place = placeOf();
+    const hadFocus = stage?.contains(document.activeElement) ?? false;
+    teardown();
+    // A keyboard reader on the stage's Skip demo link keeps their place on the static one.
+    if (hadFocus) root.querySelector<HTMLElement>('[data-demo-bar] [data-demo-skip]')?.focus({ preventScroll: true });
+    // The static list sits where it did with the stage in place, so the page has not moved; only a
+    // reader who was mid-demo needs the step for their beat brought to where the stage held it.
+    if (!place) return;
+    const step = root.querySelectorAll<HTMLElement>('[data-demo-beat]')[place.index];
+    if (step) scrollBy({ top: step.getBoundingClientRect().top - place.line, behavior: 'instant' });
+  };
 }

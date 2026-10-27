@@ -64,6 +64,15 @@ Flags live in `src/config/flags.ts` and stay `false` until their epic lands. The
 - A failed or aborted run (a failed check, sensitive text on a page, the tool redeployed mid-run, no network) leaves the previous frames and manifest untouched. A run killed mid-swap (Ctrl-C) is repaired at the start of the next one, which restores the old frames and clears the hidden `.demo-next-*` and `.demo-prev-*` folders.
 - Beat ids live in `src/config/demo-beats.ts`. The browser steps are in `scripts/capture-demo.ts`; the tool-state checks are in `scripts/lib/beat-checks.ts`. If the tool's wording or layout changes, the run aborts at the beat that no longer holds, which means the script needs updating, not that the check should be loosened.
 
+## The sticky demo
+
+With full motion and a width above the phone band, `src/enhancements/demo/load.ts` loads `demo.ts` when the Manage section nears the viewport. `demo.ts` builds a sticky stage over the static sequence (the list stays in the page, hidden, as the scroll track) and sets `data-demo-ready`. It reads the beats from the static markup, so `DemoSequence.astro` and `demo.ts` share a set of hooks and a change to one needs the other: `data-demo-root`, `-bar`, `-title`, `-skip`, `-steps`, `-beat`, `-label` and `-caption`, plus the first `<img>` in each step. The stage's copy of the bar keeps `-skip` and `-title`. The behavior is specified by `tests/foundation/demo-enhanced.spec.ts` (`npx playwright test tests/foundation/demo-enhanced.spec.ts`).
+
+- **Skip demo** is a plain anchor to the AI note. In the stage it also shows the final beat at once and holds it, without sending the event and with the caption's live region off, until scrolling has been quiet (`skipHoldMs` in `demo.ts`). A modified or middle click does not start the hold.
+- **Mode changes:** on `pf:motion:change` to reduced motion or phone width the demo reverts to the static sequence, scrolling the static step for the current beat into place if the reader was mid-demo, and it builds again when full motion returns.
+- **`pf:demo:final-beat`** is a moment event on `document`, sent each time scrolling moves from an earlier beat to the last. It is not sent on skip, on build, on re-enhance or when a resize changes the beat. Nothing has to listen to it (the cat will, later).
+- If building fails at any point, everything it added is removed and the static sequence stays.
+
 ## Repo rules
 
 - **gitleaks guards every commit.** `.githooks/pre-commit` runs gitleaks on the staged changes and blocks the commit on any finding. If `.tools/gitleaks` is missing the commit is blocked too. Do not bypass the hook.

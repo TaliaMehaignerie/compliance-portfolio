@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { beatIndex } from '../../src/enhancements/demo/progress.ts';
+import { demoFinalBeatEvent, events } from '../../src/enhancements/events.ts';
 
 type Beat = { id: string; label: string; caption: string; alt: string };
 const beats: Beat[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'demo-beats.json'), 'utf8'));
@@ -265,5 +266,221 @@ test.describe('enhanced demo falls back to the static sequence', () => {
       await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
       await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
     });
+  });
+});
+
+// Counts pf:demo:final-beat on the page.
+async function countFinalBeats(page: Page) {
+  await page.evaluate((name) => {
+    (window as unknown as { finalBeats: number }).finalBeats = 0;
+    document.addEventListener(name, () => (window as unknown as { finalBeats: number }).finalBeats++);
+  }, demoFinalBeatEvent);
+  return () => page.evaluate(() => (window as unknown as { finalBeats: number }).finalBeats);
+}
+
+// Like `enhanced`, with the counter installed before the demo is built.
+async function enhancedCounting(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const count = await countFinalBeats(page);
+  await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+  return count;
+}
+
+const currentLabel = (page: Page) => page.locator('[data-demo-stage] [aria-current="step"]').textContent();
+const lastBeat = beats[beats.length - 1]!;
+
+test.describe('final-beat event', () => {
+  test('is registered as a moment event', () => {
+    expect(events[demoFinalBeatEvent]).toEqual({ kind: 'moment', emitter: 'NIST demo' });
+  });
+
+  test('fires once each time the last beat is entered by scrolling, and nothing breaks without a listener', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const count = await enhancedCounting(page);
+    for (const f of [0.02, 0.5, 0.8]) await scrollThrough(page, f);
+    expect(await count()).toBe(0);
+    await scrollThrough(page, 0.98);
+    await expect.poll(count).toBe(1);
+    await scrollThrough(page, 0.995); // still the last beat: no second event
+    await page.waitForTimeout(150);
+    expect(await count()).toBe(1);
+    await scrollThrough(page, 0.5);
+    await scrollThrough(page, 0.98);
+    await expect.poll(count).toBe(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('a page with no listener scrolls to the end without error', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await enhanced(page);
+    await scrollThrough(page, 0.98);
+    await expect.poll(() => currentLabel(page)).toContain(lastBeat.label);
+    expect(errors).toEqual([]);
+  });
+
+  test('is not sent when the demo is built with the reader already past the end', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const count = await countFinalBeats(page);
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
+      scrollTo({ top: scrollY + root.bottom - 100, behavior: 'instant' });
+    });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await expect.poll(() => currentLabel(page)).toContain(lastBeat.label);
+    await page.waitForTimeout(200);
+    expect(await count()).toBe(0);
+  });
+});
+
+test.describe('skip demo', () => {
+  for (const how of ['click', 'Enter'] as const) {
+    test(`${how}: lands on the AI note, shows the final beat without the event, then scroll takes over again`, async ({ page }) => {
+      const count = await enhancedCounting(page);
+      await scrollThrough(page, 0.3);
+      await expect.poll(() => currentLabel(page)).toContain(beats[2]!.label);
+      const skip = page.locator('[data-demo-stage] a.demo__skip');
+      if (how === 'click') await skip.click();
+      else {
+        await skip.focus();
+        await page.keyboard.press('Enter');
+      }
+      // Shown at once, before the smooth scroll has finished.
+      const states = await page.locator('[data-demo-stage] ol.demo__tracker li').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
+      expect(states).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'current']);
+      await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
+      await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
+      await page.waitForTimeout(500);
+      expect(await currentLabel(page)).toContain(lastBeat.label);
+      await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);
+      expect(await count()).toBe(0);
+
+      // Back into the track once the hold has ended: scroll selects the beat again.
+      await scrollThrough(page, 0.2);
+      await expect.poll(() => currentLabel(page)).toContain(beats[1]!.label);
+      expect(await count()).toBe(0);
+    });
+  }
+});
+
+test.describe('mode changes', () => {
+  const stepTop = (page: Page, id: string) =>
+    page.locator(`[data-demo-root] [data-demo-steps] > [data-demo-beat="${id}"]`).evaluate((el) => el.getBoundingClientRect().top);
+
+  test('reduced motion reverts to the static sequence on the same beat, and full motion builds it again', async ({ page }) => {
+    const count = await enhancedCounting(page);
+    await scrollThrough(page, 0.6);
+    const beat = beats[beatIndex(0.6, 1, 7)]!;
+    await expect.poll(() => currentLabel(page)).toContain(beat.label);
+    const before = await sectionHeight(page);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
+    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
+    expect(Math.abs((await sectionHeight(page)) - before)).toBeLessThanOrEqual(1);
+    expect(Math.abs((await stepTop(page, beat.id)) - 24)).toBeLessThanOrEqual(2);
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await expect(page.locator('[data-demo-stage]')).toHaveCount(1);
+    expect(Math.abs((await sectionHeight(page)) - before)).toBeLessThanOrEqual(1);
+    expect(await count()).toBe(0);
+  });
+
+  test('a phone width reverts the demo, and a wide one builds it again', async ({ page }) => {
+    await enhanced(page);
+    await scrollThrough(page, 0.4);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
+    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+  });
+
+  test('a reader outside the track is not moved by a revert', async ({ page }) => {
+    await enhanced(page);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test('a flip before the demo is built builds nothing until the mode allows it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+  });
+});
+
+test.describe('mode changes: edges', () => {
+  test('a reader below the track is not moved by a revert', async ({ page }) => {
+    await enhanced(page);
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
+      scrollTo({ top: scrollY + root.bottom - 100, behavior: 'instant' });
+    });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const before = await page.evaluate(() => scrollY);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  });
+
+  test('a flip while the demo module is still loading builds nothing', async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const chunk = /\/demo\.[\w-]+\.js$/;
+    await page.route(chunk, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const requested = page.waitForRequest(chunk);
+    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await requested;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    const loaded = page.waitForResponse(chunk);
+    release();
+    await loaded;
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
+  });
+
+  test('keyboard focus on the stage Skip demo link moves to the static one on a revert', async ({ page }) => {
+    await enhanced(page);
+    await scrollThrough(page, 0.5);
+    await page.locator('[data-demo-stage] a.demo__skip').focus();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
+    await expect(page.locator('[data-demo-root] > [data-demo-bar] a.demo__skip')).toBeFocused();
+  });
+});
+
+test.describe('skip demo: live caption', () => {
+  test('the caption region is off while the final beat is held and polite again afterwards', async ({ page }) => {
+    await enhanced(page);
+    await scrollThrough(page, 0.3);
+    const caption = page.locator('.demo__stage-caption');
+    await expect(caption).toHaveAttribute('aria-live', 'polite');
+    await page.locator('[data-demo-stage] a.demo__skip').click();
+    await expect(caption).toHaveAttribute('aria-live', 'off');
+    await expect(caption).toHaveAttribute('aria-live', 'polite');
+    await expect(caption).toHaveText(lastBeat.caption);
   });
 });
