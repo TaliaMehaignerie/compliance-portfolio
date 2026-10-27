@@ -19,9 +19,46 @@ export const ridgePaths = {
 
 export const contourStrokeWidth = 1.5;
 
-// SVG fragments, grouped by the tone each is painted in.
-export const cloudShapes = {
-  body: '<rect x="70" y="70" width="230" height="18" rx="9.0"/><circle cx="134.4" cy="67.3" r="20.7"/><circle cx="185.0" cy="57.4" r="30.6"/><circle cx="235.6" cy="66.4" r="21.6"/><rect x="500" y="36" width="310" height="22" rx="11.0"/><circle cx="586.8" cy="32.7" r="25.3"/><circle cx="655.0" cy="20.6" r="37.4"/><circle cx="723.2" cy="31.6" r="26.4"/><rect x="880" y="112" width="190" height="14" rx="7.0"/><circle cx="933.2" cy="109.9" r="16.1"/><circle cx="975.0" cy="102.2" r="23.8"/><circle cx="1016.8" cy="109.2" r="16.8"/><rect x="300" y="168" width="160" height="12" rx="6.0"/><circle cx="344.8" cy="166.2" r="13.8"/><circle cx="380.0" cy="159.6" r="20.4"/><circle cx="415.2" cy="165.6" r="14.4"/><rect x="1010" y="28" width="150" height="13" rx="6.5"/><circle cx="1052.0" cy="26.1" r="14.9"/><circle cx="1085.0" cy="18.9" r="22.1"/><circle cx="1118.0" cy="25.4" r="15.6"/><rect x="680" y="210" width="120" height="10" rx="5.0"/><circle cx="713.6" cy="208.5" r="11.5"/><circle cx="740.0" cy="203.0" r="17.0"/><circle cx="766.4" cy="208.0" r="12.0"/>',
-  top: '<circle cx="178.3" cy="50.7" r="19.0"/><circle cx="646.8" cy="12.4" r="23.2"/><circle cx="969.8" cy="97.0" r="14.8"/><circle cx="375.5" cy="155.1" r="12.6"/><circle cx="1080.1" cy="14.0" r="13.7"/><circle cx="736.3" cy="199.3" r="10.5"/>',
-  underside: '<rect x="93.0" y="79.0" width="184.0" height="9.0" rx="4.5"/><rect x="531.0" y="47.0" width="248.0" height="11.0" rx="5.5"/><rect x="899.0" y="119.0" width="152.0" height="7.0" rx="3.5"/><rect x="316.0" y="174.0" width="128.0" height="6.0" rx="3.0"/><rect x="1025.0" y="34.5" width="120.0" height="6.5" rx="3.2"/><rect x="692.0" y="215.0" width="96.0" height="5.0" rx="2.5"/>',
-} as const;
+// The line along a ridge's top edge: its polygon without the two corners at the bottom of the box. The
+// dawn rim light is stroked along it and clipped to the polygon, so only the half inside the ridge shows.
+export function crest(ridge: string): string {
+  const line = ridge.replace(/^M\S+ \S+ L/, 'M').replace(/ L\S+ \S+Z$/, '');
+  // A ridge written in another form would come back whole, and the rim would outline all of it.
+  if (line.length >= ridge.length || line.endsWith('Z') || !line.startsWith('M')) throw new Error('crest(): a ridge is not "M x y L ... L x yZ"');
+  return line;
+}
+
+// SVG fragments for each of the six clouds, in the mockup's order. A cloud is four body shapes, one lit
+// top and one underside, painted in those tones and drifting as one unit.
+export const clouds = [
+  {
+    body: '<rect x="70" y="70" width="230" height="18" rx="9.0"/><circle cx="134.4" cy="67.3" r="20.7"/><circle cx="185.0" cy="57.4" r="30.6"/><circle cx="235.6" cy="66.4" r="21.6"/>',
+    top: '<circle cx="178.3" cy="50.7" r="19.0"/>',
+    underside: '<rect x="93.0" y="79.0" width="184.0" height="9.0" rx="4.5"/>',
+  },
+  {
+    body: '<rect x="500" y="36" width="310" height="22" rx="11.0"/><circle cx="586.8" cy="32.7" r="25.3"/><circle cx="655.0" cy="20.6" r="37.4"/><circle cx="723.2" cy="31.6" r="26.4"/>',
+    top: '<circle cx="646.8" cy="12.4" r="23.2"/>',
+    underside: '<rect x="531.0" y="47.0" width="248.0" height="11.0" rx="5.5"/>',
+  },
+  {
+    body: '<rect x="880" y="112" width="190" height="14" rx="7.0"/><circle cx="933.2" cy="109.9" r="16.1"/><circle cx="975.0" cy="102.2" r="23.8"/><circle cx="1016.8" cy="109.2" r="16.8"/>',
+    top: '<circle cx="969.8" cy="97.0" r="14.8"/>',
+    underside: '<rect x="899.0" y="119.0" width="152.0" height="7.0" rx="3.5"/>',
+  },
+  {
+    body: '<rect x="300" y="168" width="160" height="12" rx="6.0"/><circle cx="344.8" cy="166.2" r="13.8"/><circle cx="380.0" cy="159.6" r="20.4"/><circle cx="415.2" cy="165.6" r="14.4"/>',
+    top: '<circle cx="375.5" cy="155.1" r="12.6"/>',
+    underside: '<rect x="316.0" y="174.0" width="128.0" height="6.0" rx="3.0"/>',
+  },
+  {
+    body: '<rect x="1010" y="28" width="150" height="13" rx="6.5"/><circle cx="1052.0" cy="26.1" r="14.9"/><circle cx="1085.0" cy="18.9" r="22.1"/><circle cx="1118.0" cy="25.4" r="15.6"/>',
+    top: '<circle cx="1080.1" cy="14.0" r="13.7"/>',
+    underside: '<rect x="1025.0" y="34.5" width="120.0" height="6.5" rx="3.2"/>',
+  },
+  {
+    body: '<rect x="680" y="210" width="120" height="10" rx="5.0"/><circle cx="713.6" cy="208.5" r="11.5"/><circle cx="740.0" cy="203.0" r="17.0"/><circle cx="766.4" cy="208.0" r="12.0"/>',
+    top: '<circle cx="736.3" cy="199.3" r="10.5"/>',
+    underside: '<rect x="692.0" y="215.0" width="96.0" height="5.0" rx="2.5"/>',
+  },
+] as const;

@@ -13,7 +13,7 @@ import { checkExternalLink, checkInternalLinks, externalLinks, extractLinks, typ
 import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
-import { blend, declarationProblems, expectedTones, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
+import { blend, declarationProblems, expectedTones, lightStrengths, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
 import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
 import { diffLines, normalizeText, textDifferences } from './lib/text-diff.ts';
@@ -316,6 +316,30 @@ test.describe('scenery luminance', () => {
     // Fine at night and at dawn, but a bright middle sky with the middle glow on top is over the ceiling.
     const tokens = { ...full(), '--color-sky-middle-1': '#5A3A48', '--color-sun-glow': '#C08A98' };
     expect(toneProblems(tokens).some((p) => p.includes('--color-sun-glow') && p.includes('% of the way'))).toBe(true);
+  });
+
+  test('the dawn rim light and the cloud underside warmth are held to their caps, and a strong one is named', () => {
+    // As dark as the real dawn tones, so the caps (8% rim, 5% warmth) are what is under test.
+    const dawn = { ...full(), '--color-ridge-end-far': '#31242E', '--color-ridge-end-back': '#2A2230', '--color-ridge-end-mid': '#211D28', '--color-cloud-end-underside': '#3A2A35' };
+    expect(toneProblems(dawn)).toEqual([]);
+    const stronger = (key: 'rim' | 'warmth', cap: number) => lightStrengths.map((s) => (s.to === 'end' ? { ...s, [key]: [0, cap] as const } : s));
+    const rim = toneProblems(dawn, stronger('rim', 0.3)).join('\n');
+    expect(rim).toContain('ridge rim light (--color-horizon-glow) at 30.0% over');
+    expect(rim).not.toContain('warmth');
+    const warmth = toneProblems(dawn, stronger('warmth', 0.3)).join('\n');
+    expect(warmth).toContain('cloud underside warmth (--color-horizon-glow) at 30.0% over');
+    expect(warmth).not.toContain('rim');
+    // Between the states as well as at dawn: a cap that is too strong is already over the ceiling three quarters of the way.
+    expect(rim).toContain('(75% of the way)');
+  });
+
+  test('the rim and the warmth are checked only over the tones they sit on', () => {
+    // White light over a dawn tone as bright as the ceiling allows: named when it is a ridge with a rim or a cloud underside.
+    const bright = (name: string) => toneProblems({ ...full(), [name]: '#3A2A35', '--color-horizon-glow': '#FFFFFF' }).join('\n');
+    expect(bright('--color-ridge-end-mid')).toContain('ridge rim light');
+    expect(bright('--color-ridge-end-front')).not.toContain('ridge rim light');
+    expect(bright('--color-cloud-end-underside')).toContain('cloud underside warmth');
+    expect(bright('--color-cloud-end-body')).not.toContain('cloud underside warmth');
   });
 
   test('a tone declared twice, or in a form the check cannot read, is reported; comments are ignored', () => {

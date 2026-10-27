@@ -1,9 +1,29 @@
 ---
 // The Ridgeline scene: a fixed, background-only layer of independent planes (sky, stars, clouds, sun,
-// ridges) in the night state. It is hidden until scenery.ts marks <html data-scenery-ready>, so
-// phones, reduced motion and JS off keep the static dawn gradient. Every hook and selector is a
-// `data-scenery-*` attribute, so a build with the flag off can be checked for any trace of it.
-import { cloudShapes, cloudViewBox, contourStrokeWidth, ridgePaths, ridgeViewBox } from './shapes.ts';
+// ridges) that moves from night to dawn with the scroll and has a few slow living details. It is hidden
+// until scenery.ts marks <html data-scenery-ready>, so phones, reduced motion and JS off keep the static
+// dawn gradient and have no animation at all. Every hook and selector is a `data-scenery-*` attribute,
+// so a build with the flag off can be checked for any trace of it.
+import { clouds, cloudViewBox, contourStrokeWidth, crest, ridgePaths, ridgeViewBox } from './shapes.ts';
+
+// Each cloud drifts on its own clock, 120 to 200 seconds one way, started part-way through so they are
+// never in step. One entry per cloud in shapes.ts, in the same order.
+const drifts = [
+  { duration: 150, offset: 35 },
+  { duration: 185, offset: 120 },
+  { duration: 130, offset: 70 },
+  { duration: 170, offset: 15 },
+  { duration: 200, offset: 160 },
+  { duration: 140, offset: 100 },
+];
+if (drifts.length !== clouds.length) throw new Error(`scenery: ${clouds.length} clouds but ${drifts.length} drifts`);
+// The ridges that catch the dawn light along their crests; each has a clip of its own shape that keeps the
+// light on the ridge and off the sky.
+const rims = [
+  { name: 'far', ridge: ridgePaths.far },
+  { name: 'back', ridge: ridgePaths.back },
+  { name: 'mid', ridge: ridgePaths.mid },
+];
 
 // Stars sit only in the side gutters, outside the reading column, in the top 60% of the sky (a top of
 // at most 57% leaves room for the star itself). A seeded generator keeps the sky the same on every build.
@@ -44,10 +64,22 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
   </div>
   <div data-scenery-plane="clouds">
     <svg viewBox={cloudViewBox} preserveAspectRatio="xMidYMin slice" focusable="false">
-      <g data-scenery-cloud-tone="body" set:html={cloudShapes.body} />
-      <g data-scenery-cloud-tone="top" set:html={cloudShapes.top} />
-      <g data-scenery-cloud-tone="underside" set:html={cloudShapes.underside} />
+      {
+        clouds.map((cloud, i) => (
+          <g data-scenery-cloud style={`--scenery-drift:${drifts[i]!.duration}s;--scenery-drift-delay:-${drifts[i]!.offset}s`}>
+            <g data-scenery-cloud-tone="body" set:html={cloud.body} />
+            <g data-scenery-cloud-tone="top" set:html={cloud.top} />
+            <g data-scenery-cloud-tone="underside" set:html={cloud.underside} />
+            <g data-scenery-cloud-warmth set:html={cloud.underside} />
+          </g>
+        ))
+      }
     </svg>
+    <div data-scenery-bird-lane>
+      <div data-scenery-bird>
+        <svg viewBox="0 0 40 12" focusable="false"><path d="M0 6 C8 0 14 1 20 7 C26 1 32 0 40 6 C32 4 26 5 20 11 C14 5 8 4 0 6Z"></path></svg>
+      </div>
+    </div>
   </div>
   <div data-scenery-plane="sun">
     <div data-scenery-sun="glow"></div>
@@ -56,9 +88,15 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
   </div>
   <div data-scenery-plane="ridges">
     <svg viewBox={ridgeViewBox} preserveAspectRatio="none" focusable="false">
+      <defs>
+        {rims.map((rim) => <clipPath id={`scenery-clip-${rim.name}`}><path d={rim.ridge}></path></clipPath>)}
+      </defs>
       <path data-scenery-ridge="far" d={ridgePaths.far}></path>
+      <path data-scenery-rim="far" d={crest(ridgePaths.far)} clip-path="url(#scenery-clip-far)"></path>
       <path data-scenery-ridge="back" d={ridgePaths.back}></path>
+      <path data-scenery-rim="back" d={crest(ridgePaths.back)} clip-path="url(#scenery-clip-back)"></path>
       <path data-scenery-ridge="mid" d={ridgePaths.mid}></path>
+      <path data-scenery-rim="mid" d={crest(ridgePaths.mid)} clip-path="url(#scenery-clip-mid)"></path>
       <path data-scenery-ridge="mid-trees" d={ridgePaths.midTrees}></path>
       <path data-scenery-ridge="front" d={ridgePaths.front}></path>
       <path data-scenery-ridge="front-trees" d={ridgePaths.frontTrees}></path>
@@ -85,6 +123,9 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     --scenery-w2: 0;
     --scenery-progress: 0;
     --scenery-sun-room: 1;
+    --scenery-bird-room: 0;
+    --scenery-cloud-scale: 1;
+    --scenery-ridge-aspect: 1;
     --scenery-band: 40vh;
     --scenery-sun-diameter: calc(var(--scenery-band) * 0.267);
     --scenery-sky-stop-2: calc(70% - var(--scenery-w2) * 25%);
@@ -292,5 +333,125 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
 
   [data-scenery-cloud-tone='underside'] {
     fill: var(--scenery-cloud-underside);
+  }
+
+  /* Dawn light. Both effects are a layer of horizon-glow over the tone it warms, at an opacity that grows
+     with the dawn weight and is capped (the 0.08 and 0.05 below) so every blended tone stays at or under the
+     0.0399 luminance ceiling. Neither shows at night or in the middle state. The caps are repeated in
+     tests/verify/lib/luminance.ts, which checks them against the real tokens, and pinned against this CSS
+     by scenery.spec.ts, so change all three together. */
+  [data-scenery-cloud-warmth] {
+    fill: var(--color-horizon-glow);
+    opacity: calc(var(--scenery-w2) * 0.05);
+  }
+
+  /* The rim is stroked 3px along a ridge's crest and clipped to the ridge, so 1.5px of it shows, on the
+     ridge and never on the sky. The stroke keeps its width however the ridges are stretched. */
+  [data-scenery-rim] {
+    fill: none;
+    stroke: var(--color-horizon-glow);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    opacity: calc(var(--scenery-w2) * 0.08);
+  }
+
+  /* Living details: slow CSS animation that exists only while the scene is shown, so phones, reduced motion
+     and JS off have none (not paused: absent). A cloud, with its top and underside, drifts as one unit 60px
+     each side of where it sits; scenery.ts writes --scenery-cloud-scale (screen px per SVG unit) so the
+     distance is in screen pixels whatever size the clouds are drawn at. */
+  html[data-scenery-ready] [data-scenery-cloud] {
+    animation: scenery-drift var(--scenery-drift) ease-in-out var(--scenery-drift-delay) infinite alternate;
+  }
+
+  @keyframes scenery-drift {
+    from {
+      translate: calc(-60px / var(--scenery-cloud-scale)) 0;
+    }
+    to {
+      translate: calc(60px / var(--scenery-cloud-scale)) 0;
+    }
+  }
+
+  /* The bird crosses only the right gutter (the space between the reading column and the window's edge) at
+     one height in the upper sky. The lane is that gutter; scenery.ts sets --scenery-bird-room to 0 when it is
+     narrower than the bird's flight, which closes the lane and hides the bird. The bird is one flat shape in
+     the front-ridge tone. It flies for about 14 of every 95 seconds and is invisible the rest of the time, and
+     starts part-way into its loop so the first crossing is not at load. */
+  [data-scenery-bird-lane] {
+    position: absolute;
+    top: 12%;
+    right: 0;
+    width: calc(var(--scenery-bird-room) * (100% - var(--content-max)) / 2);
+    height: 12px;
+    overflow: hidden;
+    opacity: var(--scenery-bird-room);
+  }
+
+  [data-scenery-bird] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  [data-scenery-bird] svg {
+    display: block;
+    width: 40px;
+    height: 12px;
+    fill: var(--scenery-ridge-front);
+  }
+
+  html[data-scenery-ready] [data-scenery-bird] {
+    animation: scenery-bird 95s linear -30s infinite;
+  }
+
+  @keyframes scenery-bird {
+    0% {
+      translate: 0 0;
+      opacity: 0;
+    }
+    1%,
+    13.7% {
+      opacity: 1;
+    }
+    14.7%,
+    100% {
+      translate: calc(100% - 40px) 0;
+      opacity: 0;
+    }
+  }
+
+  /* The mid-ridge tree clump and the front-ridge tree line sway about their base, at most 1.2 degrees on
+     screen, over periods of 7 and 5.5 seconds. The ridges' SVG is stretched to its plane by different amounts
+     across and down, so the skew is drawn in its own units scaled by --scenery-ridge-aspect (written by
+     scenery.ts) to come out at 1.2 degrees in the window. */
+  html[data-scenery-ready] [data-scenery-ridge='mid-trees'],
+  html[data-scenery-ready] [data-scenery-ridge='front-trees'] {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  html[data-scenery-ready] [data-scenery-ridge='mid-trees'] {
+    animation: scenery-sway 7s ease-in-out infinite;
+  }
+
+  html[data-scenery-ready] [data-scenery-ridge='front-trees'] {
+    animation: scenery-sway 5.5s ease-in-out -2s infinite;
+  }
+
+  @keyframes scenery-sway {
+    0%,
+    100% {
+      transform: skewX(calc(atan(tan(1.2deg) * var(--scenery-ridge-aspect)) * -1));
+    }
+    50% {
+      transform: skewX(atan(tan(1.2deg) * var(--scenery-ridge-aspect)));
+    }
+  }
+
+  /* A hidden tab pauses every scenery animation; scenery.ts sets the attribute and clears it when the tab is
+     shown again. It out-ranks the animation rules above by naming the same ready attribute and one more. */
+  html[data-scenery-ready] [data-scenery-root][data-scenery-paused],
+  html[data-scenery-ready] [data-scenery-root][data-scenery-paused] * {
+    animation-play-state: paused;
   }
 </style>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { lightStrengths } from '../verify/lib/luminance.ts';
 // The reading column, `--content-max` in tokens.css; the star and sun gutters are the space beside it.
 const contentMax = 900;
 const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges'];
@@ -481,5 +482,385 @@ test.describe('scenery layer: glow strengths the luminance check assumes', () =>
     await scrollToProgress(page, 1);
     expect(await glow()).toBeCloseTo(0.14, 2);
     expect(await horizon()).toBeCloseTo(0.06, 2);
+  });
+});
+
+// The living details are CSS animations; these read them from the page. The animations are paused
+// before they are sampled and moved to a chosen point in their run, so nothing here waits on a clock.
+const livingNames = ['scenery-drift', 'scenery-bird', 'scenery-sway'];
+const living = (page: Page) =>
+  page.evaluate(
+    (names) =>
+      document
+        .getAnimations()
+        .map((a) => ({ name: (a as CSSAnimation).animationName, duration: Number(a.effect!.getTiming().duration), delay: Number(a.effect!.getTiming().delay), state: a.playState }))
+        .filter((a) => names.includes(a.name)),
+    livingNames,
+  );
+const sceneryAnimationNames = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .map((a) => (a as CSSAnimation).animationName ?? '')
+      .filter((n) => n.startsWith('scenery-')),
+  );
+
+test.describe('scenery layer: living details', () => {
+  test('six cloud drifts of 120 to 200 seconds, one bird and two sways run, each cloud on its own clock', async ({ page }) => {
+    await ready(page);
+    const all = await living(page);
+    const drifts = all.filter((a) => a.name === 'scenery-drift');
+    expect(drifts).toHaveLength(6);
+    for (const d of drifts) {
+      expect(d.duration).toBeGreaterThanOrEqual(120_000);
+      expect(d.duration).toBeLessThanOrEqual(200_000);
+      expect(d.state).toBe('running');
+    }
+    expect(new Set(drifts.map((d) => d.duration)).size, 'each cloud has its own duration').toBe(6);
+    expect(new Set(drifts.map((d) => d.delay)).size, 'each cloud has its own phase').toBe(6);
+    const birds = all.filter((a) => a.name === 'scenery-bird');
+    expect(birds).toHaveLength(1);
+    expect(birds[0]!.state).toBe('running');
+    const sways = all.filter((a) => a.name === 'scenery-sway');
+    expect(sways).toHaveLength(2);
+    for (const s of sways) {
+      expect(s.duration).toBeGreaterThanOrEqual(5000);
+      expect(s.duration).toBeLessThanOrEqual(8000);
+    }
+    expect(all).toHaveLength(9);
+    // Each drift moves one cloud, with its body, top, underside and warmth together.
+    expect(await page.locator('[data-scenery-cloud]').evaluateAll((els) => els.map((el) => el.children.length))).toEqual([4, 4, 4, 4, 4, 4]);
+  });
+
+  for (const size of [wide, { width: 1920, height: 800 }]) {
+    test(`a cloud sits 60px either side of its middle at the ends of its animation (${size.width}px wide)`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
+      const clouds = await page.evaluate(() => {
+        const out: { start: number; middle: number; end: number }[] = [];
+        for (const anim of document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-drift')) {
+          anim.pause();
+          // Each cloud starts part-way through its run; take that offset out so time 0 is the start of the run.
+          anim.effect!.updateTiming({ delay: 0 });
+          const { duration } = anim.effect!.getTiming();
+          const el = (anim.effect as KeyframeEffect).target as Element;
+          // One millisecond short of the end stays in the first run, which has not yet turned back.
+          const left = (ms: number) => {
+            anim.currentTime = ms;
+            return el.getBoundingClientRect().left;
+          };
+          out.push({ start: left(0), middle: left(Number(duration) / 2), end: left(Number(duration) - 1) });
+        }
+        return out;
+      });
+      expect(clouds).toHaveLength(6);
+      for (const c of clouds) {
+        expect(Math.abs(c.start - c.middle + 60), JSON.stringify(c)).toBeLessThanOrEqual(2);
+        expect(Math.abs(c.end - c.middle - 60), JSON.stringify(c)).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+
+  test('the bird stays in the right gutter for its whole loop, clear of the column, and flies about 14 of every 95 seconds', async ({ page }) => {
+    await ready(page);
+    const run = await page.evaluate(() => {
+      const anim = document.getAnimations().find((a) => (a as CSSAnimation).animationName === 'scenery-bird')!;
+      anim.pause();
+      // The loop starts part-way through; take that offset out so time 0 is the start of the flight.
+      anim.effect!.updateTiming({ delay: 0 });
+      const { duration } = anim.effect!.getTiming();
+      const bird = (anim.effect as KeyframeEffect).target as HTMLElement;
+      const shape = bird.querySelector('svg')!;
+      const samples = [];
+      for (let i = 0; i < 380; i++) {
+        anim.currentTime = (Number(duration) * i) / 380;
+        const r = shape.getBoundingClientRect();
+        samples.push({ left: r.left, right: r.right, top: r.top, opacity: Number(getComputedStyle(bird).opacity) * Number(getComputedStyle(bird.parentElement!).opacity) });
+      }
+      return { samples, duration: Number(duration), viewport: document.documentElement.clientWidth };
+    });
+    expect(run.duration).toBe(95_000);
+    const column = (run.viewport + contentMax) / 2;
+    for (const s of run.samples) {
+      expect(s.left, 'never in the reading column').toBeGreaterThanOrEqual(column - 0.5);
+      expect(s.right, 'never past the window').toBeLessThanOrEqual(run.viewport + 0.5);
+      expect(s.top, 'one height all through').toBeCloseTo(run.samples[0]!.top, 1);
+    }
+    expect(run.samples[0]!.top).toBeLessThan(wide.height * 0.25);
+    const seconds = (run.samples.filter((s) => s.opacity > 0.01).length / run.samples.length) * (run.duration / 1000);
+    expect(seconds, 'seconds in the air').toBeGreaterThan(12);
+    expect(seconds, 'seconds in the air').toBeLessThan(16);
+    // It does cross the gutter, from the column to the window's edge.
+    expect(Math.max(...run.samples.map((s) => s.right))).toBeGreaterThan(run.viewport - 5);
+    expect(Math.min(...run.samples.map((s) => s.left))).toBeLessThan(column + 5);
+  });
+
+  test('the bird is one flat shape in the current front-ridge tone, at night and at dawn', async ({ page }) => {
+    await ready(page);
+    const shape = page.locator('[data-scenery-bird] path');
+    await expect(shape).toHaveCount(1);
+    expect(await shape.evaluate((el) => getComputedStyle(el).stroke)).toBe('none');
+    expectColor(await shape.evaluate((el) => getComputedStyle(el).fill), await resolveColor(page, 'var(--color-ridge-top-front)'), 'night');
+    await scrollToProgress(page, 1);
+    expectColor(await shape.evaluate((el) => getComputedStyle(el).fill), await resolveColor(page, 'var(--color-ridge-end-front)'), 'dawn');
+  });
+
+  test('where the gutter is too narrow for its flight there is no bird', async ({ page }) => {
+    const lane = () =>
+      page.locator('[data-scenery-bird-lane]').evaluate((el) => ({
+        width: el.getBoundingClientRect().width,
+        opacity: getComputedStyle(el).opacity,
+        room: (document.querySelector('[data-scenery-root]') as HTMLElement).style.getPropertyValue('--scenery-bird-room'),
+      }));
+    await page.setViewportSize({ width: 1030, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
+    expect(await lane()).toEqual({ width: 0, opacity: '0', room: '0' });
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect.poll(async () => (await lane()).room).toBe('1');
+    expect(await lane()).toMatchObject({ width: 150, opacity: '1' });
+  });
+
+  // The ridges' SVG is stretched to its plane by different amounts across and down, so the angle that counts is the
+  // one on screen: the skew in the SVG's units, scaled by the ratio of the two stretches. At a wide, short window
+  // the two differ a lot, which is what the 1920 x 600 case is for.
+  for (const size of [wide, { width: 1920, height: 600 }]) {
+    test(`the mid-ridge trees and the front-ridge tree line sway about their base, at most 2 degrees on screen (${size.width} x ${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
+      const swings = await page.evaluate(() => {
+        const out: { name: string; angles: number[]; originY: number; height: number; box: string }[] = [];
+        for (const anim of document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-sway')) {
+          anim.pause();
+          anim.effect!.updateTiming({ delay: 0 });
+          const { duration } = anim.effect!.getTiming();
+          const el = (anim.effect as KeyframeEffect).target as unknown as SVGGraphicsElement;
+          const svg = el.ownerSVGElement!;
+          const rect = svg.getBoundingClientRect();
+          // Screen pixels per SVG unit, across and down.
+          const across = rect.width / svg.viewBox.baseVal.width;
+          const down = rect.height / svg.viewBox.baseVal.height;
+          const angles = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875].map((at) => {
+            anim.currentTime = Number(duration) * at;
+            const shear = new DOMMatrix(getComputedStyle(el).transform).c;
+            return (Math.atan((shear * across) / down) * 180) / Math.PI;
+          });
+          const style = getComputedStyle(el);
+          out.push({ name: el.getAttribute('data-scenery-ridge')!, angles, originY: parseFloat(style.transformOrigin.split(' ')[1]!), height: el.getBBox().height, box: style.transformBox });
+        }
+        return out;
+      });
+      expect(swings.map((s) => s.name).sort()).toEqual(['front-trees', 'mid-trees']);
+      for (const s of swings) {
+        // 1.2 degrees by design, well inside the 2 the story allows.
+        expect(Math.max(...s.angles.map(Math.abs)), s.name).toBeCloseTo(1.2, 1);
+        expect(Math.max(...s.angles) - Math.min(...s.angles), `${s.name} actually moves`).toBeGreaterThan(2);
+        expect(s.box, s.name).toBe('fill-box');
+        expect(s.originY, `${s.name} sways about its base`).toBeCloseTo(s.height, 0);
+      }
+    });
+  }
+
+  test('nothing responds to the pointer or the scroll speed: the animations are the same after both', async ({ page }) => {
+    await ready(page);
+    const same = (list: Awaited<ReturnType<typeof living>>) => list.map(({ name, duration, delay }) => ({ name, duration, delay }));
+    const before = same(await living(page));
+    for (const [x, y] of [[10, 10], [640, 400], [1270, 790]] as const) await page.mouse.move(x, y);
+    await scrollToProgress(page, 0.7);
+    expect(same(await living(page))).toEqual(before);
+    expect([...new Set(await sceneryAnimationNames(page))].sort()).toEqual(['scenery-bird', 'scenery-drift', 'scenery-in', 'scenery-sway']);
+  });
+});
+
+test.describe('scenery layer: dawn light', () => {
+  const rims = (page: Page) => page.locator('[data-scenery-rim]').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
+  const warmth = (page: Page) => page.locator('[data-scenery-cloud-warmth]').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
+
+  test('rim opacity and underside warmth are 0 at the top, 0 in the middle and at their caps (8% and 5%) at the bottom', async ({ page }) => {
+    await ready(page);
+    expect(await rims(page)).toEqual([0, 0, 0]);
+    expect(await warmth(page)).toEqual([0, 0, 0, 0, 0, 0]);
+    await scrollToProgress(page, 0.5);
+    expect(await rims(page)).toEqual([0, 0, 0]);
+    expect(await warmth(page)).toEqual([0, 0, 0, 0, 0, 0]);
+    await scrollToProgress(page, 0.75);
+    for (const o of await rims(page)) expect(o).toBeCloseTo(0.04, 2);
+    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.025, 2);
+    await scrollToProgress(page, 1);
+    for (const o of await rims(page)) expect(o).toBeCloseTo(0.08, 3);
+    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.05, 3);
+  });
+
+  test('the rim is a 1.5px line of horizon-glow on the far, back and mid ridge crests, clipped to the ridge', async ({ page }) => {
+    await ready(page);
+    const rim = await page.locator('[data-scenery-rim]').evaluateAll((els) =>
+      els.map((el) => {
+        const s = getComputedStyle(el);
+        return { name: el.getAttribute('data-scenery-rim'), stroke: s.stroke, width: s.strokeWidth, effect: s.vectorEffect, clip: s.clipPath, fill: s.fill };
+      }),
+    );
+    expect(rim.map((r) => r.name)).toEqual(['far', 'back', 'mid']);
+    for (const r of rim) {
+      expectColor(r.stroke, await resolveColor(page, 'var(--color-horizon-glow)'), r.name!);
+      // 3px along the crest, half of it outside the ridge and clipped away: 1.5px shows.
+      expect(r.width).toBe('3px');
+      expect(r.effect).toBe('non-scaling-stroke');
+      expect(r.clip).toContain(`scenery-clip-${r.name}`);
+      expect(r.fill).toBe('none');
+    }
+    // Each clip is the shape of the ridge it lights.
+    for (const name of ['far', 'back', 'mid']) {
+      const [clip, ridge] = await page.evaluate((n) => [document.querySelector(`#scenery-clip-${n} path`)!.getAttribute('d'), document.querySelector(`[data-scenery-ridge="${n}"]`)!.getAttribute('d')], name);
+      expect(clip, name).toBe(ridge);
+    }
+  });
+
+  test('each rim follows only the top edge of its ridge: no corner points, not closed', async ({ page }) => {
+    await ready(page);
+    for (const name of ['far', 'back', 'mid']) {
+      const [rim, ridge] = await page.evaluate((n) => [document.querySelector(`[data-scenery-rim="${n}"]`)!.getAttribute('d')!, document.querySelector(`[data-scenery-ridge="${n}"]`)!.getAttribute('d')!], name);
+      // The ridge is "M0 300 L<top edge> L1200 300Z"; the rim is exactly the top edge.
+      expect(ridge, name).toBe(`M0 300 L${rim.slice(1)} L1200 300Z`);
+      expect(rim.endsWith('Z'), name).toBe(false);
+      expect(rim.startsWith('M0 '), name).toBe(true);
+    }
+  });
+
+  // The luminance check lays the sun's glow and the underside warmth over their own tones but not over each other
+  // (together they come to about 0.041, over the ceiling), which is safe only while the glow's disc never reaches an
+  // underside. Measured at dawn, with each cloud allowed its whole 60px drift.
+  for (const size of [{ width: 1280, height: 800 }, { width: 1920, height: 800 }, { width: 2560, height: 800 }, { width: 1920, height: 600 }, { width: 1280, height: 400 }, { width: 1100, height: 1400 }, { width: 3000, height: 700 }]) {
+    test(`the sun's glow never reaches a cloud underside (${size.width} x ${size.height})`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
+      await scrollToProgress(page, 1);
+      const gap = await page.evaluate(() => {
+        const glow = document.querySelector('[data-scenery-sun="glow"]')!.getBoundingClientRect();
+        const cx = glow.left + glow.width / 2;
+        const cy = glow.top + glow.height / 2;
+        let nearest = Infinity;
+        for (const underside of document.querySelectorAll('[data-scenery-cloud-tone="underside"] > *')) {
+          const r = underside.getBoundingClientRect();
+          const dx = Math.max(r.left - 60 - cx, 0, cx - (r.right + 60));
+          const dy = Math.max(r.top - cy, 0, cy - r.bottom);
+          nearest = Math.min(nearest, Math.hypot(dx, dy) - glow.width / 2);
+        }
+        return nearest;
+      });
+      expect(gap, 'px between the glow disc and the nearest underside').toBeGreaterThan(0);
+    });
+  }
+
+  test('the underside warmth is horizon-glow laid over each cloud underside, and drifts with its cloud', async ({ page }) => {
+    await ready(page);
+    const glow = await resolveColor(page, 'var(--color-horizon-glow)');
+    const items = await page.locator('[data-scenery-cloud-warmth]').evaluateAll((els) =>
+      els.map((el) => ({
+        fill: getComputedStyle(el).fill,
+        inCloud: !!el.closest('[data-scenery-cloud]'),
+        same: el.innerHTML === el.parentElement!.querySelector('[data-scenery-cloud-tone="underside"]')!.innerHTML,
+      })),
+    );
+    expect(items).toHaveLength(6);
+    for (const i of items) {
+      expectColor(i.fill, glow, 'warmth');
+      expect(i.inCloud && i.same).toBe(true);
+    }
+  });
+
+  test('the rim is 0, 0 and 8% and the underside warmth 0, 0 and 5% at night, middle and dawn, as the verify check has them', async ({ page }) => {
+    await ready(page);
+    const toEnd = lightStrengths.find((s) => s.to === 'end')!;
+    const rim = () => opacityOf(page, '[data-scenery-rim="far"]');
+    const warm = () => opacityOf(page, '[data-scenery-cloud-warmth]');
+    expect(await rim()).toBeCloseTo(0, 3);
+    expect(await warm()).toBeCloseTo(0, 3);
+    await scrollToProgress(page, 0.5);
+    expect(await rim()).toBeCloseTo(toEnd.rim[0], 3);
+    expect(await warm()).toBeCloseTo(toEnd.warmth[0], 3);
+    await scrollToProgress(page, 1);
+    expect(await rim()).toBeCloseTo(toEnd.rim[1], 3);
+    expect(await warm()).toBeCloseTo(toEnd.warmth[1], 3);
+    // The caps the spec names.
+    expect([toEnd.rim[1], toEnd.warmth[1]]).toEqual([0.08, 0.05]);
+  });
+});
+
+test.describe('scenery layer: hidden tab', () => {
+  const hide = (page: Page, hidden: boolean) =>
+    page.evaluate((h) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+
+  test('a hidden tab pauses every scenery animation and showing it again resumes them', async ({ page }) => {
+    await ready(page);
+    const root = page.locator('[data-scenery-root]');
+    await expect(root).not.toHaveAttribute('data-scenery-paused', /.*/);
+    expect((await living(page)).map((a) => a.state)).toEqual(Array(9).fill('running'));
+    await hide(page, true);
+    await expect(root).toHaveAttribute('data-scenery-paused', '');
+    expect((await living(page)).map((a) => a.state)).toEqual(Array(9).fill('paused'));
+    await hide(page, false);
+    await expect(root).not.toHaveAttribute('data-scenery-paused', /.*/);
+    expect((await living(page)).map((a) => a.state)).toEqual(Array(9).fill('running'));
+  });
+
+  test('a tab that is hidden when the scene appears starts paused', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }));
+    await ready(page);
+    await expect(page.locator('[data-scenery-root]')).toHaveAttribute('data-scenery-paused', '');
+    expect((await living(page)).map((a) => a.state)).toEqual(Array(9).fill('paused'));
+  });
+});
+
+test.describe('scenery layer: no living details where the scene is off', () => {
+  test('the animations exist only while the scene is shown: reduced motion takes them away, full motion brings them back', async ({ page }) => {
+    await ready(page);
+    expect(await living(page)).toHaveLength(9);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-scenery-ready', /.*/);
+    expect(await sceneryAnimationNames(page)).toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
+    expect(await living(page)).toHaveLength(9);
+  });
+
+  test('a layer taken away while the tab is hidden does not stay marked paused', async ({ page }) => {
+    await ready(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page.locator('[data-scenery-root]')).toHaveAttribute('data-scenery-paused', '');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-scenery-root]')).not.toHaveAttribute('data-scenery-paused', /.*/);
+  });
+
+  test('phone width has no scenery animation', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    expect(await sceneryAnimationNames(page)).toEqual([]);
+  });
+
+  test.describe('reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+    test('has no scenery animation', async ({ page }) => {
+      await page.setViewportSize(wide);
+      await page.goto('/', { waitUntil: 'networkidle' });
+      expect(await sceneryAnimationNames(page)).toEqual([]);
+    });
+  });
+
+  test.describe('JS off', () => {
+    test.use({ javaScriptEnabled: false });
+    test('has no scenery animation', async ({ page }) => {
+      await page.setViewportSize(wide);
+      await page.goto('/');
+      expect(await sceneryAnimationNames(page)).toEqual([]);
+    });
   });
 });

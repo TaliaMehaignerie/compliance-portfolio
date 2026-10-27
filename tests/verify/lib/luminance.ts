@@ -1,8 +1,9 @@
 // The scenery must stay dark enough that `text-muted` keeps 4.5:1 on whatever sits behind it. The
 // ceiling is the relative luminance at which that stops being true (see DESIGN.md, "Pink stays very
-// faint"). Light effects laid over another tone (the horizon glow, the sun's glow) are checked as the
-// browser composites them: in sRGB, channel by channel, and at points between the scroll states too,
-// because there the glow's opacity and the tone under it change together.
+// faint"). Light effects laid over another tone (the horizon glow, the sun's glow, the dawn rim light on the
+// ridge crests, the warmth on the cloud undersides) are checked as the browser composites them: in sRGB,
+// channel by channel, and at points between the scroll states too, because there the effect's opacity and
+// the tone under it change together.
 
 export type Rgb = readonly [number, number, number];
 
@@ -77,17 +78,40 @@ export function declarationProblems(css: string): string[] {
 }
 
 // How strong each light effect is at the start and end of each half of the page, as Scenery.astro sets
-// it: the sun's glow is 0, 10% and 14% at night, middle and dawn; the horizon glow is 0, 0 and 6%.
-// scenery.spec.ts pins the same numbers against the real CSS, so the two cannot drift apart unseen.
-const segments = [
-  { from: 'top', to: 'middle', sun: [0, 0.1], horizon: [0, 0] },
-  { from: 'middle', to: 'end', sun: [0.1, 0.14], horizon: [0, 0.06] },
-] as const;
+// it: the sun's glow is 0, 10% and 14% at night, middle and dawn; the horizon glow is 0, 0 and 6%; the
+// ridge rim light is 0, 0 and 8% and the cloud underside warmth 0, 0 and 5%. These last two are the caps
+// set so every blended tone stays under the ceiling. scenery.spec.ts pins the same numbers against the
+// real CSS, so the two cannot drift apart unseen.
+export type Strength = readonly [number, number];
+export type LightSegment = { from: (typeof states)[number]; to: (typeof states)[number]; sun: Strength; horizon: Strength; rim: Strength; warmth: Strength };
+export const lightStrengths: readonly LightSegment[] = [
+  { from: 'top', to: 'middle', sun: [0, 0.1], horizon: [0, 0], rim: [0, 0], warmth: [0, 0] },
+  { from: 'middle', to: 'end', sun: [0.1, 0.14], horizon: [0, 0.06], rim: [0, 0.08], warmth: [0, 0.05] },
+];
 
 const lerp = (a: Rgb, b: Rgb, w: number): Rgb => [Math.round(a[0] + (b[0] - a[0]) * w), Math.round(a[1] + (b[1] - a[1]) * w), Math.round(a[2] + (b[2] - a[2]) * w)];
 
-// One readable string per problem; an empty array means every tone and every glow blend is under the ceiling.
-export function toneProblems(tokens: Record<string, string>): string[] {
+// The effects, each a light token laid over the tones of one or more families. The horizon glow is the
+// same token whether it is the sky's radial, a ridge's rim or a cloud's warmth; the label says which.
+const effects = {
+  sun: { label: 'sun glow', token: '--color-sun-glow' },
+  horizon: { label: 'horizon glow', token: '--color-horizon-glow' },
+  rim: { label: 'ridge rim light', token: '--color-horizon-glow' },
+  warmth: { label: 'cloud underside warmth', token: '--color-horizon-glow' },
+} as const;
+
+// What each effect sits on: the sun's glow over the sky and every cloud tone, the horizon glow over the
+// sky, the rim over the far, back and mid ridges (it is clipped to the ridge, so these are the tones under
+// it) and the warmth over the cloud undersides.
+const under: { names: ((state: string) => string)[]; effects: (keyof typeof effects)[] }[] = [
+  { names: skyStops.map((n) => (state: string) => `--color-sky-${state}-${n}`), effects: ['sun', 'horizon'] },
+  { names: cloudTones.map((t) => (state: string) => `--color-cloud-${state}-${t}`), effects: ['sun'] },
+  { names: ['far', 'back', 'mid'].map((p) => (state: string) => `--color-ridge-${state}-${p}`), effects: ['rim'] },
+  { names: [(state: string) => `--color-cloud-${state}-underside`], effects: ['warmth'] },
+];
+
+// One readable string per problem; an empty array means every tone and every light blend is under the ceiling.
+export function toneProblems(tokens: Record<string, string>, segments: readonly LightSegment[] = lightStrengths): string[] {
   const problems: string[] = [];
   for (const name of expectedTones) {
     if (!tokens[name]) problems.push(`${name} is missing from tokens.css`);
@@ -97,17 +121,11 @@ export function toneProblems(tokens: Record<string, string>): string[] {
     if (l > luminanceCeiling) problems.push(`${name} (${tokens[name]}) has luminance ${l.toFixed(4)}, over ${luminanceCeiling}`);
   }
   const have = (name: string) => (tokens[name] ? parseHex(tokens[name]!) : undefined);
-  const sunGlow = have('--color-sun-glow');
-  const horizonGlow = have('--color-horizon-glow');
-  if (!sunGlow) problems.push('--color-sun-glow is missing from tokens.css');
-  if (!horizonGlow) problems.push('--color-horizon-glow is missing from tokens.css');
+  for (const token of new Set(Object.values(effects).map((e) => e.token))) {
+    if (!have(token)) problems.push(`${token} is missing from tokens.css`);
+  }
 
-  // The glows over what they sit on, across each half of the page: the sun's over sky and clouds, the
-  // horizon's over the sky.
-  const under = [
-    { label: 'sky', names: skyStops.map((n) => (state: string) => `--color-sky-${state}-${n}`), horizon: true },
-    { label: 'cloud', names: cloudTones.map((t) => (state: string) => `--color-cloud-${state}-${t}`), horizon: false },
-  ];
+  // Each effect over what it sits on, across each half of the page.
   const reported = new Set<string>();
   for (const segment of segments) {
     for (const family of under) {
@@ -117,15 +135,13 @@ export function toneProblems(tokens: Record<string, string>): string[] {
         if (!from || !to) continue;
         for (const w of [0, 0.25, 0.5, 0.75, 1]) {
           const tone = lerp(from, to, w);
-          const effects = [
-            sunGlow && { name: '--color-sun-glow', light: sunGlow, alpha: segment.sun[0] + (segment.sun[1] - segment.sun[0]) * w },
-            family.horizon && horizonGlow && { name: '--color-horizon-glow', light: horizonGlow, alpha: segment.horizon[0] + (segment.horizon[1] - segment.horizon[0]) * w },
-          ];
-          for (const effect of effects) {
-            if (!effect || effect.alpha === 0) continue;
-            const l = relativeLuminance(blend(effect.light, tone, effect.alpha));
+          for (const key of family.effects) {
+            const light = have(effects[key].token);
+            const alpha = segment[key][0] + (segment[key][1] - segment[key][0]) * w;
+            if (!light || alpha === 0) continue;
+            const l = relativeLuminance(blend(light, tone, alpha));
             if (l > luminanceCeiling) {
-              const message = `${effect.name} at ${(effect.alpha * 100).toFixed(1)}% over ${nameOf(segment.from)} to ${nameOf(segment.to)} (${Math.round(w * 100)}% of the way) blends to luminance ${l.toFixed(4)}, over ${luminanceCeiling}`;
+              const message = `${effects[key].label} (${effects[key].token}) at ${(alpha * 100).toFixed(1)}% over ${nameOf(segment.from)} to ${nameOf(segment.to)} (${Math.round(w * 100)}% of the way) blends to luminance ${l.toFixed(4)}, over ${luminanceCeiling}`;
               if (!reported.has(message)) {
                 reported.add(message);
                 problems.push(message);
