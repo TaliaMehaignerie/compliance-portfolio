@@ -6,6 +6,7 @@ import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/PageHeader.astro';
 import ContactFooter from '../components/ContactFooter.astro';
+import Cat from 'flourish:cat';
 import RichText from '../components/RichText.astro';
 import { getCollection } from 'astro:content';
 import type { Glossary } from '../config/term-markup.ts';
@@ -44,14 +45,17 @@ const decisions = [
   <PageHeader variant="about" />
   <main>
     <section class="about-intro" data-section="about-intro">
-      <div class="about-intro__photo">
-        <Image
-          src={photo}
-          alt="Placeholder portrait: a plain head-and-shoulders silhouette that stands in until I add a photo of me."
-          width={440}
-          height={550}
-          loading="eager"
-        />
+      <div class="about-intro__shelf">
+        <div class="about-intro__photo">
+          <Image
+            src={photo}
+            alt="Placeholder portrait: a plain head-and-shoulders silhouette that stands in until I add a photo of me."
+            width={440}
+            height={550}
+            loading="eager"
+          />
+        </div>
+        <Cat place="photo" />
       </div>
       <div class="about-intro__text">
         <h1>About me</h1>
@@ -128,6 +132,12 @@ const decisions = [
     display: flex;
     align-items: center;
     gap: 40px;
+  }
+
+  /* The photo clips its overflow, so the cat sits on its top edge from this wrapper instead. */
+  .about-intro__shelf {
+    position: relative;
+    flex: none;
   }
 
   .about-intro__photo {

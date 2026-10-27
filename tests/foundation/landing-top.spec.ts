@@ -45,16 +45,16 @@ test.describe('landing top', () => {
     expect(Math.abs(name.y - nav.y)).toBeLessThan(8);
   });
 
-  test('header spacing: 22px above and 44px below, 20px between links', async ({ page }) => {
+  test('header spacing: 22px above and 64px below (room for the cat), 20px between links', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    expect(await page.evaluate(headerSpacing)).toEqual({ top: '22px', bottom: '44px', gap: '20px' });
+    expect(await page.evaluate(headerSpacing)).toEqual({ top: '22px', bottom: '64px', gap: '20px' });
   });
 
-  test('phone header spacing: 16px above and between links, 40px below', async ({ page }) => {
+  test('phone header spacing: 16px above and between links, 52px below (room for the cat)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    expect(await page.evaluate(headerSpacing)).toEqual({ top: '16px', bottom: '40px', gap: '16px' });
+    expect(await page.evaluate(headerSpacing)).toEqual({ top: '16px', bottom: '52px', gap: '16px' });
   });
 
   test('summary card: hook, eyebrow, single h1, lede, three chips, no links', async ({ page }) => {

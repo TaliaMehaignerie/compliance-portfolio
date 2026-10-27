@@ -4,3 +4,8 @@ declare module 'flourish:scenery' {
   const Scenery: typeof import('./enhancements/scenery/Scenery.astro').default;
   export default Scenery;
 }
+
+declare module 'flourish:cat' {
+  const Cat: typeof import('./enhancements/cat/Cat.astro').default;
+  export default Cat;
+}

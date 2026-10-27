@@ -1,5 +1,6 @@
 ---
 import { contact } from '../config/contact.ts';
+import Cat from 'flourish:cat';
 
 const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern'];
 ---
@@ -14,10 +15,13 @@ const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management In
   <ul class="summary__chips" role="list">
     {chips.map((chip) => <li>{chip}</li>)}
   </ul>
+  <Cat place="summary" />
 </section>
 
 <style>
   .summary {
+    /* The cat sits on this card's top edge. */
+    position: relative;
     background: var(--color-surface);
     border-top: 1px solid var(--color-card-edge);
     border-radius: var(--radius-2xl);

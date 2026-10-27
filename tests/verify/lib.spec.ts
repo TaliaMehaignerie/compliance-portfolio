@@ -13,6 +13,7 @@ import { checkExternalLink, checkInternalLinks, externalLinks, extractLinks, typ
 import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
+import { flagFileProblems } from './lib/flag-files.ts';
 import { blend, declarationProblems, expectedTones, lightStrengths, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
 import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
@@ -382,9 +383,45 @@ test.describe('residue', () => {
     expect(findResidue(files, off)).toHaveLength(2);
   });
 
+  test('the cat grain filter id counts as cat residue', () => {
+    const failures = findResidue([{ path: 'dist/index.html', text: '<filter id="cat-grain"></filter>' }], off);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('cat-grain');
+    expect(findResidue([{ path: 'dist/index.html', text: 'cat-grain' }], { scenery: false, cat: true, easterEgg: false })).toEqual([]);
+    // The shared colour token stays in the build with the flag off.
+    expect(findResidue([{ path: 'dist/a.css', text: ':root{--color-cat-grain:#262a33}' }], off)).toEqual([]);
+    expect(findResidue([{ path: 'dist/a.html', text: '<g filter="url(#cat-grain)">' }], off)).toHaveLength(1);
+  });
+
   test('a flag that is on may keep its hooks; clean output passes', () => {
     expect(findResidue([{ path: 'x.html', text: 'data-cat-x' }], { scenery: false, cat: true, easterEgg: false })).toEqual([]);
     expect(findResidue([{ path: 'x.html', text: '<p data-motion="full">hi</p>' }], off)).toEqual([]);
+  });
+});
+
+test.describe('files a flag leaves behind', () => {
+  const none = { scenery: false, cat: false, easterEgg: false };
+
+  test('a file named for a flag that is off fails, a flag that is on may keep it', () => {
+    const files = ['dist/_astro/Cat.D8x3.css', 'dist/_astro/cat.abc123.js', 'dist/_astro/scenery.xyz.js', 'dist/_astro/EasterEgg.q1.css'];
+    expect(flagFileProblems(files, none)).toHaveLength(4);
+    expect(flagFileProblems(files, { scenery: true, cat: true, easterEgg: true })).toEqual([]);
+    expect(flagFileProblems(files, { scenery: true, cat: true, easterEgg: false })).toHaveLength(1);
+  });
+
+  test('a hash or a word that merely contains "cat" is not the cat, but a camel-case name is', () => {
+    const files = ['index.AbCatXyz.js', 'category.js', 'Catalog.css', 'locate.css', 'glossary/index.html', 'CATALOG.js'];
+    expect(flagFileProblems(files, none)).toEqual([]);
+    expect(flagFileProblems(['_astro/CatPurr.abc.js', '_astro/catSprite.svg', 'img/cat-moth.png'], none)).toHaveLength(3);
+  });
+
+  test('an audio file fails unless the cat or the egg is on', () => {
+    const sound = ['dist/_astro/purr.D41.mp3', 'dist/audio/purr.OGG', 'dist/x.weba'];
+    expect(flagFileProblems(sound, none)).toHaveLength(3);
+    expect(flagFileProblems(sound, { ...none, cat: true })).toEqual([]);
+    expect(flagFileProblems(sound, { ...none, easterEgg: true })).toEqual([]);
+    // A .webm is usually video, so it is not treated as sound.
+    expect(flagFileProblems(['dist/photo.png', 'dist/a.html', 'dist/clip.webm'], none)).toEqual([]);
   });
 });
 

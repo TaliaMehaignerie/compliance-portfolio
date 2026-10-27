@@ -30,7 +30,8 @@ const onAbout = variant === 'about';
     align-items: baseline;
     gap: var(--space-4);
     padding: 22px 0 0;
-    margin: 0 0 44px;
+    /* Tall enough for the cat that sits on the card below to clear the links (56px cat, 44px on phones). */
+    margin: 0 0 var(--space-8);
   }
 
   .page-header__name {
@@ -62,7 +63,7 @@ const onAbout = variant === 'about';
   @media (max-width: 560px) {
     .page-header {
       padding-top: var(--space-4);
-      margin-bottom: 40px;
+      margin-bottom: calc(var(--space-7) + var(--space-1));
     }
 
     .page-header--about {

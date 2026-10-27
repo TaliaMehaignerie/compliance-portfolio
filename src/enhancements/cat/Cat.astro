@@ -1,0 +1,109 @@
+---
+// The cat: a small, round, black decorative cat that sits on a card's top edge. This story draws only
+// the static sitting pose, as plain markup with no script, so JS off, reduced motion and phones all
+// get the same cat. It is aria-hidden, not a button, takes no layout space and ignores the pointer.
+// Every hook and selector is a `data-cat-*` attribute, so a build with the flag off can be checked for
+// any trace of it; the one exception is the grain filter's id (`cat-grain`), which verify also looks for.
+// That id is page-global, so a page holds one cat; a second would need its own filter id.
+// The host element supplies the positioning context (position: relative) and, for the photo, must not
+// clip its overflow.
+import { poses, shadows, viewBox } from './poses.ts';
+
+interface Props {
+  // Where it sits: the summary card's top edge, or the About photo's top-right corner.
+  place: 'summary' | 'photo';
+}
+
+const { place } = Astro.props;
+const pose = 'static';
+const shadow = shadows[pose];
+---
+
+<div
+  data-cat-root
+  data-cat-place={place}
+  data-cat-pose={pose}
+  aria-hidden="true"
+  style={`--cat-shadow-left:${shadow.cx - shadow.rx};--cat-shadow-width:${shadow.rx * 2};--cat-shadow-strength:${shadow.opacity}`}
+>
+  <span data-cat-shadow></span>
+  <svg data-cat-art viewBox={viewBox} focusable="false">
+    <defs>
+      <!-- Grain: noise tinted with the grain token, at most 10% alpha, kept inside the silhouette. -->
+      <filter id="cat-grain" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="11" result="noise"></feTurbulence>
+        <feColorMatrix
+          in="noise"
+          type="matrix"
+          values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.14 -0.04"
+          result="alpha"></feColorMatrix>
+        <feFlood style="flood-color: var(--color-cat-grain)" result="tint"></feFlood>
+        <feComposite in="tint" in2="alpha" operator="in" result="grain"></feComposite>
+        <feComposite in="grain" in2="SourceGraphic" operator="in" result="texture"></feComposite>
+        <feMerge>
+          <feMergeNode in="SourceGraphic"></feMergeNode>
+          <feMergeNode in="texture"></feMergeNode>
+        </feMerge>
+      </filter>
+    </defs>
+    <g data-cat-pose-art set:html={poses[pose]} />
+  </svg>
+</div>
+
+<style>
+  /* The artwork is drawn in a 120 x 100 box; a sitting cat is about 71.6 of those units tall, and
+     --cat-size is that height in pixels, so --cat-u is the size of one unit. */
+  [data-cat-root] {
+    --cat-size: 56px;
+    /* The size as a plain number against the full 56px, for the parts that are fixed pixels at full size. */
+    --cat-scale: 1;
+    --cat-u: calc(var(--cat-size) / 71.6);
+    --cat-inset: 26px;
+    position: absolute;
+    z-index: var(--z-cat);
+    width: calc(120 * var(--cat-u));
+    height: calc(100 * var(--cat-u));
+    /* The box's right gap is 10.3 units and its feet sit 2.6 units above the box bottom, so the cat's
+       feet land on the card's top edge and its right side is --cat-inset in from the card's edge. */
+    right: calc(var(--cat-inset) - 10.3 * var(--cat-u));
+    bottom: calc(100% - 2.6 * var(--cat-u));
+    pointer-events: none;
+  }
+
+  [data-cat-place='photo'] {
+    --cat-inset: 14px;
+  }
+
+  [data-cat-art] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  [data-cat-shadow] {
+    position: absolute;
+    left: calc(var(--cat-shadow-left) * var(--cat-u));
+    width: calc(var(--cat-shadow-width) * var(--cat-u));
+    height: calc(9px * var(--cat-scale));
+    bottom: calc(2.6 * var(--cat-u) - 4.5px * var(--cat-scale));
+    background: var(--gradient-contact-shadow);
+    opacity: var(--cat-shadow-strength);
+  }
+
+  @media (max-width: 560px) {
+    [data-cat-root] {
+      --cat-size: 44px;
+      --cat-scale: calc(44 / 56);
+      --cat-inset: 10px;
+    }
+  }
+
+  /* Forced colours repaint the artwork in system colours, which loses the eyes; the cat is only decoration. */
+  @media (forced-colors: active) {
+    [data-cat-root] {
+      display: none;
+    }
+  }
+</style>

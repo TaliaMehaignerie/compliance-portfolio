@@ -1,5 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
+import { scenery } from '../../src/config/flags.ts';
 import { lightStrengths } from '../verify/lib/luminance.ts';
+
+// With the scenery flag off there is no scene to test; the all-flags-off build is checked by `npm run verify`.
+test.skip(!scenery, 'the scenery flag is off: there is no scene to test');
+
 // The reading column, `--content-max` in tokens.css; the star and sun gutters are the space beside it.
 const contentMax = 900;
 const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges'];
