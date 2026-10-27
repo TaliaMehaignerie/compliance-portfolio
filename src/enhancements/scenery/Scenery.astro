@@ -76,24 +76,41 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
 </script>
 
 <style is:global>
-  /* Hidden by default; scenery.ts shows it by setting data-scenery-ready on <html>. Story 3.2 drives
-     the --scenery-* values below from scroll; here they hold the Top (night) state. */
+  /* Hidden by default; scenery.ts shows it by setting data-scenery-ready on <html>. It also writes the
+     two weights below from the scroll position: w1 goes 0 to 1 across the first half of the page (night
+     to middle) and w2 across the second (middle to dawn). Every colour is the Top, Middle and End token
+     mixed by them, so the scene needs no colour in script. */
   [data-scenery-root] {
+    --scenery-w1: 0;
+    --scenery-w2: 0;
+    --scenery-progress: 0;
+    --scenery-sun-room: 1;
     --scenery-band: 40vh;
     --scenery-sun-diameter: calc(var(--scenery-band) * 0.267);
-    --scenery-sun-opacity: 0;
-    --scenery-sun-glow-opacity: 0.1;
-    --scenery-sky-1: var(--color-sky-top-1);
-    --scenery-sky-2: var(--color-sky-top-2);
-    --scenery-sky-3: var(--color-sky-top-3);
-    --scenery-cloud-top: var(--color-cloud-top-top);
-    --scenery-cloud-body: var(--color-cloud-top-body);
-    --scenery-cloud-underside: var(--color-cloud-top-underside);
-    --scenery-ridge-far: var(--color-ridge-top-far);
-    --scenery-ridge-back: var(--color-ridge-top-back);
-    --scenery-ridge-mid: var(--color-ridge-top-mid);
-    --scenery-ridge-front: var(--color-ridge-top-front);
-    --scenery-ridge-texture: var(--color-ridge-top-texture);
+    --scenery-sky-stop-2: calc(70% - var(--scenery-w2) * 25%);
+    --scenery-sky-stop-3: calc(100% - var(--scenery-w2) * 15%);
+    --scenery-sky-1:
+      color-mix(in srgb, color-mix(in srgb, var(--color-sky-middle-1) calc(var(--scenery-w1) * 100%), var(--color-sky-top-1)) calc((1 - var(--scenery-w2)) * 100%), var(--color-sky-end-1));
+    --scenery-sky-2:
+      color-mix(in srgb, color-mix(in srgb, var(--color-sky-middle-2) calc(var(--scenery-w1) * 100%), var(--color-sky-top-2)) calc((1 - var(--scenery-w2)) * 100%), var(--color-sky-end-2));
+    --scenery-sky-3:
+      color-mix(in srgb, color-mix(in srgb, var(--color-sky-middle-3) calc(var(--scenery-w1) * 100%), var(--color-sky-top-3)) calc((1 - var(--scenery-w2)) * 100%), var(--color-sky-end-3));
+    --scenery-cloud-top:
+      color-mix(in srgb, color-mix(in srgb, var(--color-cloud-middle-top) calc(var(--scenery-w1) * 100%), var(--color-cloud-top-top)) calc((1 - var(--scenery-w2)) * 100%), var(--color-cloud-end-top));
+    --scenery-cloud-body:
+      color-mix(in srgb, color-mix(in srgb, var(--color-cloud-middle-body) calc(var(--scenery-w1) * 100%), var(--color-cloud-top-body)) calc((1 - var(--scenery-w2)) * 100%), var(--color-cloud-end-body));
+    --scenery-cloud-underside:
+      color-mix(in srgb, color-mix(in srgb, var(--color-cloud-middle-underside) calc(var(--scenery-w1) * 100%), var(--color-cloud-top-underside)) calc((1 - var(--scenery-w2)) * 100%), var(--color-cloud-end-underside));
+    --scenery-ridge-far:
+      color-mix(in srgb, color-mix(in srgb, var(--color-ridge-middle-far) calc(var(--scenery-w1) * 100%), var(--color-ridge-top-far)) calc((1 - var(--scenery-w2)) * 100%), var(--color-ridge-end-far));
+    --scenery-ridge-back:
+      color-mix(in srgb, color-mix(in srgb, var(--color-ridge-middle-back) calc(var(--scenery-w1) * 100%), var(--color-ridge-top-back)) calc((1 - var(--scenery-w2)) * 100%), var(--color-ridge-end-back));
+    --scenery-ridge-mid:
+      color-mix(in srgb, color-mix(in srgb, var(--color-ridge-middle-mid) calc(var(--scenery-w1) * 100%), var(--color-ridge-top-mid)) calc((1 - var(--scenery-w2)) * 100%), var(--color-ridge-end-mid));
+    --scenery-ridge-front:
+      color-mix(in srgb, color-mix(in srgb, var(--color-ridge-middle-front) calc(var(--scenery-w1) * 100%), var(--color-ridge-top-front)) calc((1 - var(--scenery-w2)) * 100%), var(--color-ridge-end-front));
+    --scenery-ridge-texture:
+      color-mix(in srgb, color-mix(in srgb, var(--color-ridge-middle-texture) calc(var(--scenery-w1) * 100%), var(--color-ridge-top-texture)) calc((1 - var(--scenery-w2)) * 100%), var(--color-ridge-end-texture));
 
     display: none;
     position: fixed;
@@ -105,6 +122,13 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
 
   html[data-scenery-ready] [data-scenery-root] {
     display: block;
+    animation: scenery-in 600ms ease-out both;
+  }
+
+  @keyframes scenery-in {
+    from {
+      opacity: 0;
+    }
   }
 
   [data-scenery-plane] {
@@ -113,11 +137,26 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
 
   [data-scenery-plane='sky'] {
     inset: 0;
-    background: linear-gradient(180deg, var(--scenery-sky-1) 0%, var(--scenery-sky-2) 70%, var(--scenery-sky-3) 100%);
+    background:
+      radial-gradient(
+        ellipse 70% 40% at 50% 100%,
+        color-mix(in srgb, var(--color-horizon-glow) calc(var(--scenery-w2) * 6%), transparent),
+        transparent
+      ),
+      linear-gradient(
+        180deg,
+        var(--scenery-sky-1) 0%,
+        var(--scenery-sky-2) var(--scenery-sky-stop-2),
+        var(--scenery-sky-3) var(--scenery-sky-stop-3)
+      );
   }
 
+  /* Parallax is scroll only, at a different slow speed per plane: stars up 3vh, clouds up 6vh and the
+     ridges down 3vh over the whole page. The sun has its own rise. */
   [data-scenery-plane='stars'] {
     inset: 0;
+    opacity: calc(1 - var(--scenery-w1) * 0.5 - var(--scenery-w2) * 0.5);
+    translate: 0 calc(var(--scenery-progress) * -3vh);
   }
 
   /* A gutter is the space either side of the 900px reading column; where there is none, it is empty.
@@ -150,6 +189,7 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     left: 0;
     width: 100%;
     height: 62%;
+    translate: 0 calc(var(--scenery-progress) * -6vh);
   }
 
   [data-scenery-plane='ridges'] {
@@ -157,6 +197,7 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     left: 0;
     width: 100%;
     height: var(--scenery-band);
+    translate: 0 calc(var(--scenery-progress) * 3vh);
   }
 
   [data-scenery-plane='clouds'] svg,
@@ -166,17 +207,19 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     height: 100%;
   }
 
-  /* The sun is its own plane in the right gutter: centred at 95% of the width, a disk 26.7% of the
-     ridge band tall, with a rim and a glow behind it. At night it is hidden (opacity 0). */
+  /* The sun is its own plane in the right gutter, behind the ridges. It is centred at 95% of the width
+     but never closer to the reading column than its rim, and --scenery-sun-room (set from the gutter's
+     width) fades it out as the gutter narrows, so it never sits under text. It rises from behind the far
+     ridge: the rim shows by the middle state, the disk and a stronger glow by dawn; at night all hidden. */
   [data-scenery-plane='sun'] {
     inset: 0;
-    opacity: var(--scenery-sun-opacity);
+    opacity: var(--scenery-sun-room);
   }
 
   [data-scenery-sun] {
     position: absolute;
-    left: 95%;
-    bottom: calc(var(--scenery-band) * 0.55);
+    left: max(95%, calc(50% + var(--content-max) / 2 + var(--scenery-sun-diameter) * 0.62));
+    bottom: calc(var(--scenery-band) * (0.3 + var(--scenery-w1) * 0.18 + var(--scenery-w2) * 0.3));
     border-radius: 50%;
     translate: -50% 50%;
   }
@@ -185,19 +228,21 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     width: calc(var(--scenery-sun-diameter) * 3);
     height: calc(var(--scenery-sun-diameter) * 3);
     background: var(--color-sun-glow);
-    opacity: var(--scenery-sun-glow-opacity);
+    opacity: calc(var(--scenery-w1) * 0.1 + var(--scenery-w2) * 0.04);
   }
 
   [data-scenery-sun='rim'] {
     width: calc(var(--scenery-sun-diameter) * 1.12);
     height: calc(var(--scenery-sun-diameter) * 1.12);
     background: var(--color-sun-rim);
+    opacity: var(--scenery-w1);
   }
 
   [data-scenery-sun='disk'] {
     width: var(--scenery-sun-diameter);
     height: var(--scenery-sun-diameter);
     background: var(--color-sun-disk);
+    opacity: var(--scenery-w2);
   }
 
   /* Ridges are flat fills: no stroke, no gradient. Only the contour lines are strokes. */

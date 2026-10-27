@@ -13,6 +13,7 @@ import { checkExternalLink, checkInternalLinks, externalLinks, extractLinks, typ
 import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
+import { blend, declarationProblems, expectedTones, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
 import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
 import { diffLines, normalizeText, textDifferences } from './lib/text-diff.ts';
@@ -238,6 +239,92 @@ test.describe('sticky demo', () => {
   test('a stage that drifts from its sticky line is reported', () => {
     expect(stickyShifts([24, 24.4, 23.6], 24)).toEqual([]);
     expect(stickyShifts([24, 90, 24], 24)).toEqual(['sample 2: the stage is at 90px, not at its sticky line of 24px']);
+  });
+});
+
+test.describe('scenery luminance', () => {
+  // A complete, passing set: every scenery token a dark slate, plus the two glows and the sun.
+  const full = (): Record<string, string> => {
+    const tokens: Record<string, string> = {
+      '--color-horizon-glow': '#E8AAB4',
+      '--color-sun-glow': '#6A4250',
+      '--color-sun-rim': '#2E2630',
+      '--color-sun-disk': '#4A3039',
+      '--color-dawn-fallback-1': '#161B22',
+      '--color-dawn-fallback-2': '#211F2A',
+      '--color-dawn-fallback-3': '#34252F',
+    };
+    for (const state of ['top', 'middle', 'end']) {
+      for (const n of [1, 2, 3]) tokens[`--color-sky-${state}-${n}`] = '#1A1F28';
+      for (const tone of ['top', 'body', 'underside']) tokens[`--color-cloud-${state}-${tone}`] = '#1A1F28';
+      for (const part of ['far', 'back', 'mid', 'front', 'texture']) tokens[`--color-ridge-${state}-${part}`] = '#1A1F28';
+    }
+    return tokens;
+  };
+
+  test('black is 0, white is 1, and the ceiling sits between the sun disk and the horizon glow', () => {
+    expect(relativeLuminance([0, 0, 0])).toBe(0);
+    expect(relativeLuminance([255, 255, 255])).toBeCloseTo(1, 5);
+    expect(relativeLuminance(parseHex('#1A1F28'))).toBeLessThan(luminanceCeiling);
+    expect(relativeLuminance(parseHex('#4A3039'))).toBeLessThan(luminanceCeiling);
+    expect(relativeLuminance(parseHex('#E8AAB4'))).toBeGreaterThan(luminanceCeiling);
+  });
+
+  test('a blend is taken in sRGB, channel by channel, as a browser composites', () => {
+    expect(blend([200, 100, 0], [0, 0, 100], 0.5)).toEqual([100, 50, 50]);
+    expect(blend([255, 255, 255], [10, 20, 30], 0)).toEqual([10, 20, 30]);
+  });
+
+  test('tokens are read from the stylesheet text', () => {
+    expect(parseTokens('  --color-a: #aabbcc;\n  --z-a: 3;\n  --color-b:#001122;')).toEqual({ '--color-a': '#aabbcc', '--color-b': '#001122' });
+  });
+
+  test('a complete, dark set passes', () => {
+    expect(toneProblems(full())).toEqual([]);
+  });
+
+  test('a token above the ceiling is named', () => {
+    const problems = toneProblems({ ...full(), '--color-ridge-end-front': '#6A4250' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('--color-ridge-end-front');
+  });
+
+  test('a glow that blends over the ceiling is named, even when every tone is dark', () => {
+    const problems = toneProblems({ ...full(), '--color-sun-glow': '#FFFFFF' });
+    expect(problems.length).toBeGreaterThan(0);
+    expect(problems.join('\n')).toContain('--color-sun-glow');
+  });
+
+  test('every token the design defines is expected, and one deleted among many is named', () => {
+    expect(expectedTones).toHaveLength(38);
+    const tokens = full();
+    delete tokens['--color-cloud-middle-underside'];
+    expect(toneProblems(tokens)).toEqual(['--color-cloud-middle-underside is missing from tokens.css']);
+    expect(toneProblems({}).length).toBeGreaterThan(38);
+  });
+
+  test('a bright horizon glow, sun rim or sun disk is named', () => {
+    // White at 6% over the usual dark slate stays under the ceiling, which is why the design works; over a
+    // dawn sky as bright as the ceiling allows, it does not.
+    expect(toneProblems({ ...full(), '--color-horizon-glow': '#FFFFFF' })).toEqual([]);
+    expect(toneProblems({ ...full(), '--color-sky-end-1': '#3A2A35', '--color-horizon-glow': '#FFFFFF' }).join('\n')).toContain('--color-horizon-glow');
+    expect(toneProblems({ ...full(), '--color-sun-rim': '#FFFFFF' }).join('\n')).toContain('--color-sun-rim');
+    expect(toneProblems({ ...full(), '--color-sun-disk': '#FFFFFF' }).join('\n')).toContain('--color-sun-disk');
+  });
+
+  test('a glow is also checked between the states, not only at their ends', () => {
+    // Fine at night and at dawn, but a bright middle sky with the middle glow on top is over the ceiling.
+    const tokens = { ...full(), '--color-sky-middle-1': '#5A3A48', '--color-sun-glow': '#C08A98' };
+    expect(toneProblems(tokens).some((p) => p.includes('--color-sun-glow') && p.includes('% of the way'))).toBe(true);
+  });
+
+  test('a tone declared twice, or in a form the check cannot read, is reported; comments are ignored', () => {
+    const css = '/* --color-sky-top-1: #ffffff; */\n--color-sky-top-1: #10141a;\n--color-sky-top-1: #181d25;\n--color-ridge-end-far: rgb(40 30 30);\n--color-ui: #fff;';
+    expect(declarationProblems(css)).toEqual([
+      '--color-sky-top-1 is declared 2 times',
+      '--color-ridge-end-far is "rgb(40 30 30)", not a 6-digit hex colour the check can read',
+    ]);
+    expect(parseTokens(css)['--color-sky-top-1']).toBe('#181d25');
   });
 });
 

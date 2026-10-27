@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import sharp from 'sharp';
+import { scenery } from '../../src/config/flags.ts';
 import { contrastFailures, type TextSample } from './lib/contrast.ts';
 import { listPages } from './lib/files.ts';
 import { pageUrl, targets } from './lib/targets.ts';
@@ -79,12 +80,36 @@ for (const { route } of pages) {
         failures.push(...contrastFailures(samples as unknown as TextSample[], image, where));
       }
 
+      // Where the scenery is showing, the five samples must span its three states (night, middle, dawn),
+      // or a pass would say nothing about the scene. Scrolling is instant: full motion makes it smooth.
+      // It is expected wherever the flag is on and the width allows it, and then it must arrive: waiting
+      // here means a scene that never appears fails this check instead of quietly skipping it.
+      const sceneryShown = scenery && viewport.width === 1280;
+      if (sceneryShown) await page.locator('html[data-scenery-ready]').waitFor({ timeout: 10_000 });
+      const states: { w1: number; w2: number }[] = [];
       const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
         const y = Math.round(Math.max(0, maxScroll) * fraction);
-        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        if (sceneryShown) {
+          states.push(
+            await page.evaluate(() => {
+              const style = (document.querySelector('[data-scenery-root]') as HTMLElement).style;
+              return { w1: Number(style.getPropertyValue('--scenery-w1')), w2: Number(style.getPropertyValue('--scenery-w2')) };
+            }),
+          );
+        }
         await sampleViewport(`/${route} at ${viewport.width}px, scrolled to ${y}px`);
+      }
+      if (sceneryShown) {
+        const label = `/${route} at ${viewport.width}px`;
+        // Scroll positions are whole pixels, so a weight can sit a hair off 0 or 1: compare with a margin.
+        const near = (value: number, target: number) => Math.abs(value - target) <= 0.01;
+        const at = (i: number, w1: number, w2: number) => near(states[i]!.w1, w1) && near(states[i]!.w2, w2);
+        expect(at(0, 0, 0), `${label}: night sample ${JSON.stringify(states[0])}`).toBe(true);
+        expect(at(2, 1, 0), `${label}: middle sample ${JSON.stringify(states[2])}`).toBe(true);
+        expect(at(4, 1, 1), `${label}: dawn sample ${JSON.stringify(states[4])}`).toBe(true);
       }
 
       // The sticky demo's own text (bar, caption, tracker) only exists once the stage is built, so build

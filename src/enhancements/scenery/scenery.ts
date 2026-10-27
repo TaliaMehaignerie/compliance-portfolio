@@ -1,30 +1,102 @@
-// Shows the Ridgeline scene, or leaves the static dawn gradient. The planes are already in the page,
-// hidden; this module only sets <html data-scenery-ready> when motion is full and the width is not
-// phone, takes it away when that stops being true, and never sets it if anything is wrong. It reads
-// the gate's attributes and follows pf:motion:change, so the motion gate stays the one place that
-// queries the browser's media settings.
+// Shows the Ridgeline scene, or leaves the static dawn gradient, and while it is shown moves it from
+// night to dawn with the scroll. The planes are already in the page, hidden; this module sets
+// <html data-scenery-ready> when motion is full and the width is not phone, takes it away when that
+// stops being true, and never sets it if anything is wrong. It reads the gate's attributes and follows
+// pf:motion:change, so the motion gate stays the one place that queries the browser's media settings.
+//
+// While ready it writes a few numbers on the layer and nothing else; every colour and movement is CSS
+// built on them (see Scenery.astro):
+//   --scenery-progress   how far down the page, 0 to 1 (so About runs the same mapping over its own length)
+//   --scenery-w1, -w2    night to middle over the first half, middle to dawn over the second
+//   --scenery-sun-room   0 to 1: how much of its rim fits in the gutter beside the reading column
 import { motionChangeEvent } from '../events.ts';
 
 const rootSelector = '[data-scenery-root]';
 const readyAttribute = 'data-scenery-ready';
 const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges'];
+// How wide a gutter the sun needs, as a share of the viewport height: its centre can sit 0.62 disks from
+// the column and its rim is 0.56 disks from the centre, and the disk is 26.7% of the ridge band, which is
+// 40% of the height (the same numbers are in Scenery.astro).
+const sunGutterShare = 0.4 * 0.267 * (0.62 + 0.56);
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+// The scene's colours are all `color-mix()` and its movement is the `translate` property; a browser
+// without them keeps the static gradient rather than showing a scene that paints wrong.
+const canMix = () =>
+  typeof CSS !== 'undefined' && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)') && CSS.supports('translate', '0 1px');
 
 function eligible(): boolean {
   const html = document.documentElement;
-  return html.getAttribute('data-motion') === 'full' && html.getAttribute('data-width') !== 'phone';
+  return html.getAttribute('data-motion') === 'full' && html.getAttribute('data-width') !== 'phone' && canMix();
 }
 
 function init() {
-  const root = document.querySelector(rootSelector);
+  const root = document.querySelector<HTMLElement>(rootSelector);
   // No hook, nothing to do.
   if (!root) return;
   for (const plane of planes) {
     if (!root.querySelector(`[data-scenery-plane="${plane}"]`)) throw new Error(`scenery plane "${plane}" is missing`);
   }
   const html = document.documentElement;
+
+  let frame = 0;
+  let observer: ResizeObserver | undefined;
+  let following = false;
+
+  // Writes the numbers for the current scroll position. A page that does not scroll stays at night.
+  function update() {
+    frame = 0;
+    // The furthest the page can scroll (a horizontal scrollbar would make innerHeight too tall).
+    const room = html.scrollHeight - html.clientHeight;
+    const progress = room > 0 ? clamp(window.scrollY / room) : 0;
+    root!.style.setProperty('--scenery-progress', progress.toFixed(4));
+    root!.style.setProperty('--scenery-w1', clamp(progress * 2).toFixed(4));
+    root!.style.setProperty('--scenery-w2', clamp(progress * 2 - 1).toFixed(4));
+    // The reading column's width is a px token; anything else means this arithmetic no longer applies.
+    const declared = getComputedStyle(root!).getPropertyValue('--content-max').trim();
+    const column = declared.endsWith('px') ? parseFloat(declared) : 900;
+    const gutter = (html.clientWidth - column) / 2;
+    const needed = window.innerHeight * sunGutterShare;
+    root!.style.setProperty('--scenery-sun-room', (needed > 0 ? clamp(gutter / needed) : 0).toFixed(3));
+  }
+  // Batched per animation frame; a burst of scroll events costs one update.
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(update);
+  };
+
+  function follow() {
+    if (following) return;
+    following = true;
+    update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    // The page can change height without a scroll or a resize (the AI note opening, fonts arriving).
+    if ('ResizeObserver' in window) {
+      observer = new ResizeObserver(schedule);
+      observer.observe(document.body);
+    }
+  }
+
+  function unfollow() {
+    if (!following) return;
+    following = false;
+    window.removeEventListener('scroll', schedule);
+    window.removeEventListener('resize', schedule);
+    observer?.disconnect();
+    observer = undefined;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
   const sync = () => {
-    if (eligible()) html.setAttribute(readyAttribute, '');
-    else html.removeAttribute(readyAttribute);
+    if (eligible()) {
+      html.setAttribute(readyAttribute, '');
+      follow();
+    } else {
+      html.removeAttribute(readyAttribute);
+      unfollow();
+    }
   };
   sync();
   document.addEventListener(motionChangeEvent, sync);
