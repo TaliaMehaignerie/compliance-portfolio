@@ -1,0 +1,251 @@
+---
+// The Ridgeline scene: a fixed, background-only layer of independent planes (sky, stars, clouds, sun,
+// ridges) in the night state. It is hidden until scenery.ts marks <html data-scenery-ready>, so
+// phones, reduced motion and JS off keep the static dawn gradient. Every hook and selector is a
+// `data-scenery-*` attribute, so a build with the flag off can be checked for any trace of it.
+import { cloudShapes, cloudViewBox, contourStrokeWidth, ridgePaths, ridgeViewBox } from './shapes.ts';
+
+// Stars sit only in the side gutters, outside the reading column, in the top 60% of the sky (a top of
+// at most 57% leaves room for the star itself). A seeded generator keeps the sky the same on every build.
+function random(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const next = random(11);
+const opacities = [0.22, 0.28, 0.34, 0.4];
+const stars = Array.from({ length: 24 }, (_, i) => ({
+  side: i % 2 === 0 ? 'left' : 'right',
+  left: Math.round(next() * 90 + 5),
+  top: Math.round(next() * 57 * 10) / 10,
+  size: 1.6 + Math.round(next() * 3) * 0.4,
+  opacity: opacities[Math.floor(next() * opacities.length)]!,
+}));
+---
+
+<div data-scenery-root aria-hidden="true">
+  <div data-scenery-plane="sky"></div>
+  <div data-scenery-plane="stars">
+    {
+      ['left', 'right'].map((side) => (
+        <div data-scenery-gutter={side}>
+          {stars
+            .filter((s) => s.side === side)
+            .map((s) => (
+              <i data-scenery-star style={`left:${s.left}%;top:${s.top}%;width:${s.size}px;height:${s.size}px;opacity:${s.opacity}`} />
+            ))}
+        </div>
+      ))
+    }
+  </div>
+  <div data-scenery-plane="clouds">
+    <svg viewBox={cloudViewBox} preserveAspectRatio="xMidYMin slice" focusable="false">
+      <g data-scenery-cloud-tone="body" set:html={cloudShapes.body} />
+      <g data-scenery-cloud-tone="top" set:html={cloudShapes.top} />
+      <g data-scenery-cloud-tone="underside" set:html={cloudShapes.underside} />
+    </svg>
+  </div>
+  <div data-scenery-plane="sun">
+    <div data-scenery-sun="glow"></div>
+    <div data-scenery-sun="rim"></div>
+    <div data-scenery-sun="disk"></div>
+  </div>
+  <div data-scenery-plane="ridges">
+    <svg viewBox={ridgeViewBox} preserveAspectRatio="none" focusable="false">
+      <path data-scenery-ridge="far" d={ridgePaths.far}></path>
+      <path data-scenery-ridge="back" d={ridgePaths.back}></path>
+      <path data-scenery-ridge="mid" d={ridgePaths.mid}></path>
+      <path data-scenery-ridge="mid-trees" d={ridgePaths.midTrees}></path>
+      <path data-scenery-ridge="front" d={ridgePaths.front}></path>
+      <path data-scenery-ridge="front-trees" d={ridgePaths.frontTrees}></path>
+      {
+        ridgePaths.contours.map((d) => (
+          <path data-scenery-contour d={d} stroke-width={contourStrokeWidth}></path>
+        ))
+      }
+    </svg>
+  </div>
+</div>
+
+<script>
+  import './scenery.ts';
+</script>
+
+<style is:global>
+  /* Hidden by default; scenery.ts shows it by setting data-scenery-ready on <html>. Story 3.2 drives
+     the --scenery-* values below from scroll; here they hold the Top (night) state. */
+  [data-scenery-root] {
+    --scenery-band: 40vh;
+    --scenery-sun-diameter: calc(var(--scenery-band) * 0.267);
+    --scenery-sun-opacity: 0;
+    --scenery-sun-glow-opacity: 0.1;
+    --scenery-sky-1: var(--color-sky-top-1);
+    --scenery-sky-2: var(--color-sky-top-2);
+    --scenery-sky-3: var(--color-sky-top-3);
+    --scenery-cloud-top: var(--color-cloud-top-top);
+    --scenery-cloud-body: var(--color-cloud-top-body);
+    --scenery-cloud-underside: var(--color-cloud-top-underside);
+    --scenery-ridge-far: var(--color-ridge-top-far);
+    --scenery-ridge-back: var(--color-ridge-top-back);
+    --scenery-ridge-mid: var(--color-ridge-top-mid);
+    --scenery-ridge-front: var(--color-ridge-top-front);
+    --scenery-ridge-texture: var(--color-ridge-top-texture);
+
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-scenery);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  html[data-scenery-ready] [data-scenery-root] {
+    display: block;
+  }
+
+  [data-scenery-plane] {
+    position: absolute;
+  }
+
+  [data-scenery-plane='sky'] {
+    inset: 0;
+    background: linear-gradient(180deg, var(--scenery-sky-1) 0%, var(--scenery-sky-2) 70%, var(--scenery-sky-3) 100%);
+  }
+
+  [data-scenery-plane='stars'] {
+    inset: 0;
+  }
+
+  /* A gutter is the space either side of the 900px reading column; where there is none, it is empty.
+     The width is a share of the layer, not 100vw, which would count a classic scrollbar the column
+     does not. */
+  [data-scenery-gutter] {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc((100% - var(--content-max)) / 2);
+    overflow: hidden;
+  }
+
+  [data-scenery-gutter='left'] {
+    left: 0;
+  }
+
+  [data-scenery-gutter='right'] {
+    right: 0;
+  }
+
+  [data-scenery-star] {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--color-focus-ring);
+  }
+
+  [data-scenery-plane='clouds'] {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 62%;
+  }
+
+  [data-scenery-plane='ridges'] {
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: var(--scenery-band);
+  }
+
+  [data-scenery-plane='clouds'] svg,
+  [data-scenery-plane='ridges'] svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The sun is its own plane in the right gutter: centred at 95% of the width, a disk 26.7% of the
+     ridge band tall, with a rim and a glow behind it. At night it is hidden (opacity 0). */
+  [data-scenery-plane='sun'] {
+    inset: 0;
+    opacity: var(--scenery-sun-opacity);
+  }
+
+  [data-scenery-sun] {
+    position: absolute;
+    left: 95%;
+    bottom: calc(var(--scenery-band) * 0.55);
+    border-radius: 50%;
+    translate: -50% 50%;
+  }
+
+  [data-scenery-sun='glow'] {
+    width: calc(var(--scenery-sun-diameter) * 3);
+    height: calc(var(--scenery-sun-diameter) * 3);
+    background: var(--color-sun-glow);
+    opacity: var(--scenery-sun-glow-opacity);
+  }
+
+  [data-scenery-sun='rim'] {
+    width: calc(var(--scenery-sun-diameter) * 1.12);
+    height: calc(var(--scenery-sun-diameter) * 1.12);
+    background: var(--color-sun-rim);
+  }
+
+  [data-scenery-sun='disk'] {
+    width: var(--scenery-sun-diameter);
+    height: var(--scenery-sun-diameter);
+    background: var(--color-sun-disk);
+  }
+
+  /* Ridges are flat fills: no stroke, no gradient. Only the contour lines are strokes. */
+  [data-scenery-ridge] {
+    stroke: none;
+  }
+
+  [data-scenery-ridge='far'] {
+    fill: var(--scenery-ridge-far);
+  }
+
+  [data-scenery-ridge='back'] {
+    fill: var(--scenery-ridge-back);
+  }
+
+  [data-scenery-ridge='mid'],
+  [data-scenery-ridge='mid-trees'] {
+    fill: var(--scenery-ridge-mid);
+  }
+
+  [data-scenery-ridge='front'],
+  [data-scenery-ridge='front-trees'] {
+    fill: var(--scenery-ridge-front);
+  }
+
+  [data-scenery-contour] {
+    fill: none;
+    stroke: var(--scenery-ridge-texture);
+    /* The ridges are stretched to fit, so keep the line the same width however the window is shaped. */
+    vector-effect: non-scaling-stroke;
+  }
+
+  @media print {
+    [data-scenery-root],
+    html[data-scenery-ready] [data-scenery-root] {
+      display: none;
+    }
+  }
+
+  [data-scenery-cloud-tone='body'] {
+    fill: var(--scenery-cloud-body);
+  }
+
+  [data-scenery-cloud-tone='top'] {
+    fill: var(--scenery-cloud-top);
+  }
+
+  [data-scenery-cloud-tone='underside'] {
+    fill: var(--scenery-cloud-underside);
+  }
+</style>

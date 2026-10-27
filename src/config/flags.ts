@@ -4,7 +4,7 @@
 export type Flags = { scenery: boolean; cat: boolean; easterEgg: boolean };
 
 const declared: Flags = {
-  scenery: false,
+  scenery: true,
   cat: false,
   easterEgg: false,
 };

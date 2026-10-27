@@ -73,6 +73,14 @@ With full motion and a width above the phone band, `src/enhancements/demo/load.t
 - **`pf:demo:final-beat`** is a moment event on `document`, sent each time scrolling moves from an earlier beat to the last. It is not sent on skip, on build, on re-enhance or when a resize changes the beat. Nothing has to listen to it (the cat will, later).
 - If building fails at any point, everything it added is removed and the static sequence stays.
 
+## The Ridgeline scenery
+
+`src/enhancements/scenery/Scenery.astro` draws the scene (sky, stars, clouds, sun, ridges) as a fixed, aria-hidden layer behind the page. It is hidden until `scenery.ts` sets `data-scenery-ready` on `<html>`, which happens under full motion at any width but phone. Phones, reduced motion and JS off keep the static dawn gradient on `body`. The artwork in `shapes.ts` comes from the approved landing mockup; colours come from the tokens through `--scenery-*` custom properties on the layer.
+
+- **One flag removes it.** `scenery` in `src/config/flags.ts` decides, at build time, which component the `flourish:scenery` alias in `astro.config.ts` points to: the real one, or the empty `src/enhancements/Nothing.astro`. A plain conditional import is not enough, because the bundler still emits files it can reach. Keep every scenery selector and hook a `data-scenery-*` attribute so the residue check in verify can see a leak. The token definitions (`--z-scenery`, the scenery colours) stay in `tokens.css` either way: they are shared definitions, not scenery code.
+- **Adding another flourish the same way (the cat, the egg):** add a `flourish:<name>` entry to the alias list in `astro.config.ts` pointing at the real component or `Nothing.astro`, a matching `declare module` in `src/env.d.ts`, and import it in the layout with that name. Keep `Nothing.astro` free of hook attributes, and keep every selector and hook of the flourish a `data-<name>-*` attribute.
+- Story 3.1 draws the night state only. Scroll movement and the night-to-dawn fade are Story 3.2.
+
 ## Repo rules
 
 - **gitleaks guards every commit.** `.githooks/pre-commit` runs gitleaks on the staged changes and blocks the commit on any finding. If `.tools/gitleaks` is missing the commit is blocked too. Do not bypass the hook.

@@ -4,6 +4,7 @@ import { site } from '../config/site.ts';
 import { url } from '../config/url.ts';
 import { phone, catPin } from '../config/breakpoints.ts';
 import { motionChangeEvent } from '../enhancements/events.ts';
+import Scenery from 'flourish:scenery';
 import '../styles/tokens.css';
 import '../styles/global.css';
 
@@ -90,6 +91,7 @@ const ogImage = new URL(url('/og.png'), site).href;
     </script>
   </head>
   <body>
+    <Scenery />
     <div class="page">
       <slot />
     </div>

@@ -1,7 +1,16 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, fontProviders } from 'astro/config';
 import { site, base } from './src/config/site.ts';
-// Imported for its side effect: an invalid flag combination (egg without cat) fails the build.
-import './src/config/flags.ts';
+// Importing the flags also fails the build on an invalid combination (egg without cat).
+import { scenery } from './src/config/flags.ts';
+
+// A flourish whose flag is off must leave no JS or CSS in the build. Bundlers emit anything they can
+// reach, even behind a false condition, so the layout imports each flourish by an alias that points
+// at the real component when its flag is on and at an empty one when it is off.
+const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const flourishes = {
+  'flourish:scenery': file(scenery ? './src/enhancements/scenery/Scenery.astro' : './src/enhancements/Nothing.astro'),
+};
 
 export default defineConfig({
   // verify builds three variants side by side; OUT_DIR keeps them apart.
@@ -13,7 +22,7 @@ export default defineConfig({
   build: { format: 'directory' },
   // Astro inlines small scripts by default. Enhancement modules must ship as external files so the
   // motion gate stays the only inline script on the page.
-  vite: { build: { assetsInlineLimit: 0 } },
+  vite: { build: { assetsInlineLimit: 0 }, resolve: { alias: flourishes } },
   fonts: [
     {
       provider: fontProviders.fontsource(),
