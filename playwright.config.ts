@@ -14,7 +14,8 @@ export default defineConfig({
     url: `http://localhost:${port}/`,
     timeout: 180_000,
     reuseExistingServer: false,
-    // A BASE left over from a subpath build must not leak into the test build.
-    env: { BASE: '/' },
+    // A BASE left over from a subpath build, or a VERIFY_FLAGS_OFF left in the shell, must not leak
+    // into the test build.
+    env: { BASE: '/', VERIFY_FLAGS_OFF: '' },
   },
 });

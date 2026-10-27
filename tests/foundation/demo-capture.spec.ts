@@ -180,7 +180,7 @@ test.describe('an aborted capture run, values file', () => {
   test('rejects text too long for the tool\'s two-line boxes', () => {
     const result = run({ ...ok, evidenceNote: 'x'.repeat(90) });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('keep each to 70 or fewer');
+    expect(result.stderr).toContain('keep each to 60 or fewer');
   });
 });
 

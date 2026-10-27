@@ -1,5 +1,5 @@
 {
-  "_note": "Interim values typed into the live tool during `npm run capture-demo`, only ever into a discarded browser session. Generic wording, no company data. Keep each to about 60 characters: the tool's text boxes are two lines tall and would clip a longer one in the frame. Replace with values from the gap analysis once it exists, then re-run the capture.",
+  "_note": "Interim values typed into the live tool during `npm run capture-demo`, only ever into a discarded browser session. Generic wording, no company data. Keep each to 60 characters or fewer (capture-demo stops above that): the tool's text boxes are two lines tall and would clip a longer one in the frame. Replace with values from the gap analysis once it exists, then re-run the capture.",
   "baseline": "moderate",
   "odps": [
     {

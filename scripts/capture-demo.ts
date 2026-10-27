@@ -28,7 +28,7 @@ const nextDir = join(assetsDir, nextFolderName(runId));
 const prevDir = join(assetsDir, prevFolderName(runId));
 
 const timeout = 20_000;
-const maxValueLength = 70; // the tool's text boxes are two lines tall; longer text would clip in the frame
+const maxValueLength = 60; // the tool's text boxes are two lines tall; longer text clipped in the first capture
 const pad = 16; // left, right and bottom; the top gets none, so the row above the card never shows
 
 function fail(message: string): never {
