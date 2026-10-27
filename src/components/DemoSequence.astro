@@ -35,11 +35,11 @@ const steps = beats.map((beat, i) => {
 ---
 
 <section class="demo" aria-label="Demo of the live tool" data-demo-root data-avoid>
-  <div class="demo__bar">
-    <p class="demo__title">Demo of the live tool · {steps.length} steps</p>
+  <div class="demo__bar" data-demo-bar>
+    <p class="demo__title" data-demo-title>Demo of the live tool · {steps.length} steps</p>
     <a class="demo__skip" href={`#${skipTo}`}>Skip demo</a>
   </div>
-  <ol class="demo__steps" role="list">
+  <ol class="demo__steps" role="list" data-demo-steps>
     {
       steps.map((step) => (
         <li class="demo__step" data-demo-beat={step.id}>
@@ -50,7 +50,7 @@ const steps = beats.map((beat, i) => {
             <span class="demo__dot" aria-hidden="true">
               ●
             </span>
-            {step.number} · {step.label}
+            {step.number} · <span data-demo-label>{step.label}</span>
           </p>
           <div class="demo__shot">
             {/* The capture script takes 2x frames, so half the pixel width is the 1x display size. */}
@@ -71,6 +71,10 @@ const steps = beats.map((beat, i) => {
     }
   </ol>
 </section>
+
+<script>
+  import '../enhancements/demo/load.ts';
+</script>
 
 <style>
   .demo {

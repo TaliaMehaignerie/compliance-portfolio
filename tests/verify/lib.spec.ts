@@ -13,6 +13,7 @@ import { checkExternalLink, checkInternalLinks, externalLinks, extractLinks, typ
 import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
+import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
 import { diffLines, normalizeText, textDifferences } from './lib/text-diff.ts';
 
@@ -205,6 +206,38 @@ test.describe('low contrast', () => {
   test('a translucent color is composited over the background first', () => {
     const half = [0, 0, 0, 0.5] as const; // black at 50% over white is mid-gray, about 3.9:1
     expect(contrastFailures([{ text: 'Ghost', color: half, rect: { x: 0, y: 0, width: 10, height: 10 } }], solid(20, 20, white), '/')).toHaveLength(1);
+  });
+});
+
+test.describe('sticky demo', () => {
+  const clean: AncestorStyle = { label: '<main>', transform: 'none', filter: 'none', willChange: 'auto', contain: 'none', overflowX: 'visible', overflowY: 'visible' };
+
+  test('a clean chain, or one that only clips, passes', () => {
+    expect(ancestorProblems([clean, { ...clean, overflowX: 'clip', overflowY: 'clip' }])).toEqual([]);
+  });
+
+  test('each forbidden style is named with its ancestor', () => {
+    const problems = ancestorProblems([
+      { ...clean, label: '<div.a>', overflowY: 'hidden' },
+      { ...clean, label: '<div.b>', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+      { ...clean, label: '<div.c>', filter: 'blur(1px)' },
+      { ...clean, label: '<div.d>', willChange: 'transform' },
+      { ...clean, label: '<div.e>', contain: 'paint' },
+      { ...clean, label: '<div.f>', overflowX: 'auto' },
+    ]);
+    expect(problems).toEqual([
+      '<div.a> has overflow-y: hidden',
+      '<div.b> has transform: matrix(1, 0, 0, 1, 0, 0)',
+      '<div.c> has filter: blur(1px)',
+      '<div.d> has will-change: transform',
+      '<div.e> has contain: paint',
+      '<div.f> has overflow-x: auto',
+    ]);
+  });
+
+  test('a stage that drifts from its sticky line is reported', () => {
+    expect(stickyShifts([24, 24.4, 23.6], 24)).toEqual([]);
+    expect(stickyShifts([24, 90, 24], 24)).toEqual(['sample 2: the stage is at 90px, not at its sticky line of 24px']);
   });
 });
 

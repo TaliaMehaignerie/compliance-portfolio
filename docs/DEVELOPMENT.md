@@ -44,6 +44,7 @@ Build under a subpath with `BASE=/portfolio/ npm run build`. In Git Bash on Wind
 - raw colors, raw z-index and `@media` widths outside `breakpoints.ts`;
 - the same visible text with JS on and off, and in the default and all-flags-off builds, and no `data-scenery-*`, `data-cat-*` or `data-egg*` hooks while a flag is off;
 - text contrast of at least 4.5:1, sampled from screenshots at five scroll positions at 1280px and 390px;
+- the sticky demo: the stage stays at its sticky line at 1280px while the page scrolls, no ancestor of it has `transform`, `filter`, `will-change`, `contain` or `overflow` other than `visible`/`clip`, and no animation runs under reduced motion on any page;
 - the demo manifest: all seven beats have a frame, every frame is from one run and one tool commit, no stale frames, and that commit is the one the live tool is serving now (needs network).
 
 It writes 390px-phone, reduced-motion and JS-off screenshots of every page to `verify-screenshots/` (gitignored) for you to look at.

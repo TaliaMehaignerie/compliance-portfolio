@@ -134,7 +134,12 @@ test.describe('toggletips: style (UX-DR15)', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     const tops = () =>
-      page.evaluate(() => [...document.querySelectorAll('#nist-browser p, #nist-browser details, #azure h2')].map((el) => el.getBoundingClientRect().top));
+      // The demo is left out: scrolling here can build its sticky stage, which adds paragraphs of its own.
+      page.evaluate(() =>
+        [...document.querySelectorAll('#nist-browser p, #nist-browser details, #azure h2')]
+          .filter((el) => !el.closest('[data-demo-root]'))
+          .map((el) => el.getBoundingClientRect().top),
+      );
     await odpButton(page).scrollIntoViewIfNeeded();
     const before = await tops();
     const height = await page.evaluate(() => document.documentElement.scrollHeight);

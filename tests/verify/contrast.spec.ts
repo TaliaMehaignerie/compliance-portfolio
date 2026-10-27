@@ -87,6 +87,24 @@ for (const { route } of pages) {
         await sampleViewport(`/${route} at ${viewport.width}px, scrolled to ${y}px`);
       }
 
+      // The sticky demo's own text (bar, caption, tracker) only exists once the stage is built, so build
+      // it and sample inside its track: on the first beat and on the Hard block beat.
+      if (route === '' && viewport.width === 1280) {
+        await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+        await page.locator('[data-demo-root][data-demo-ready]').waitFor({ timeout: 10_000 });
+        for (const fraction of [0.05, 0.4]) {
+          await page.evaluate((f) => {
+            const root = document.querySelector<HTMLElement>('[data-demo-root]')!;
+            const stage = document.querySelector<HTMLElement>('[data-demo-stage]')!;
+            const line = parseFloat(getComputedStyle(stage).top);
+            const top = root.getBoundingClientRect().top + scrollY - line + f * (root.getBoundingClientRect().height - stage.offsetHeight);
+            scrollTo({ top, behavior: 'instant' });
+          }, fraction);
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+          await sampleViewport(`/${route} at ${viewport.width}px, demo track at ${fraction}`);
+        }
+      }
+
       // Each toggletip, open: its popover and the highlighted term sit over the page.
       const terms = page.locator('.term__btn');
       for (let i = 0; i < (await terms.count()); i++) {

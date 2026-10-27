@@ -1,0 +1,105 @@
+/* The enhanced NIST demo. Everything here keys on [data-demo-ready], which demo.ts sets only after
+   the stage is built, so with JS off, under reduced motion, on a phone, or if the module fails,
+   the static sequence from DemoSequence.astro is all there is. No transitions or animations. */
+
+/* The static bar and list stay in the page, unseen, so the section keeps its height and acts as
+   the scroll track. The border turns transparent rather than going, for the same reason. */
+.demo[data-demo-root][data-demo-ready] {
+  --demo-stage-height: min(calc(100dvh - 48px), 800px);
+  background: none;
+  border-color: transparent;
+}
+
+.demo[data-demo-root][data-demo-ready] > [data-demo-bar],
+.demo[data-demo-root][data-demo-ready] > [data-demo-steps] {
+  visibility: hidden;
+}
+
+/* The stage takes its own height in the flow, and the hidden list is pulled up by the same amount,
+   so the section is exactly as tall as before. (A negative margin on the stage would shrink its
+   margin box, and a sticky box is kept inside its parent by its margin box, so it would overshoot
+   the end of the demo and cover what follows.) */
+.demo[data-demo-root][data-demo-ready] > [data-demo-steps] {
+  margin-top: calc(-1 * var(--demo-stage-height));
+}
+
+/* The frame. */
+[data-demo-ready] > [data-demo-stage] {
+  position: sticky;
+  top: var(--space-5);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  height: var(--demo-stage-height);
+  background: var(--color-surface-sunken);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.demo__stage-shot {
+  display: flex;
+  align-items: flex-start;
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+/* The screenshot is the tool's own UI, so the site only scales it to fit. */
+.demo__stage-shot img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* Three lines are reserved so a longer caption does not resize the screenshot between beats. */
+.demo__stage-caption {
+  max-width: 38em;
+  min-height: calc(3 * var(--type-body-sm-line-height) * 1em);
+  margin: var(--space-3) var(--space-4) var(--space-5);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-sm-size);
+  font-weight: var(--type-body-sm-weight);
+  line-height: var(--type-body-sm-line-height);
+}
+
+.demo__tracker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  list-style: none;
+  font-family: var(--type-label-family);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line-height);
+  letter-spacing: var(--type-label-letter-spacing);
+}
+
+.demo__tracker-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.demo__tracker-item[data-state='done'],
+.demo__tracker-item[data-state='current'] {
+  color: var(--color-text-primary);
+}
+
+.demo__tracker-item[data-state='current'] {
+  font-weight: 600;
+}
+
+.demo__tracker-item[data-state='done'] .demo__tracker-dot,
+.demo__tracker-item[data-state='current'] .demo__tracker-dot {
+  color: var(--color-accent);
+}
+
+/* Coral marks the hard block here and in the static step label, and nowhere else (UX-DR13). */
+.demo__tracker-item .demo__tracker-label--blocked {
+  color: var(--color-status-blocked);
+}
