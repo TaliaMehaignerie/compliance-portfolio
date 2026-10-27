@@ -12,6 +12,24 @@ export const demoBeatIds = [
 
 export type DemoBeatId = (typeof demoBeatIds)[number];
 
+// The project whose card carries the demo (Story 2.2).
+export const demoProjectId = 'nist-browser';
+
+// Whole-set checks that a per-entry schema cannot make: exactly the seven beats, in order, with
+// the hard block named as such. Returns one readable string per problem.
+export function validateDemoBeats(beats: readonly { id: string; label: string }[]): string[] {
+  const failures: string[] = [];
+  if (beats.length !== demoBeatIds.length) failures.push(`expected ${demoBeatIds.length} beats, found ${beats.length}`);
+  demoBeatIds.forEach((id, i) => {
+    const beat = beats[i];
+    if (!beat) return;
+    if (beat.id !== id) failures.push(`beat ${i + 1} must be "${id}", found "${beat.id}"`);
+  });
+  const hardBlock = beats.find((beat) => beat.id === 'hard-block');
+  if (hardBlock && hardBlock.label !== 'Hard block') failures.push(`the hard-block label must be "Hard block", found "${hardBlock.label}"`);
+  return failures;
+}
+
 export type ManifestFrame = {
   beat: DemoBeatId;
   file: string;

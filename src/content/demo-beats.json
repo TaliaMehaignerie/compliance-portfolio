@@ -1,0 +1,44 @@
+[
+  {
+    "id": "odp-decided",
+    "label": "First parameter set",
+    "caption": "I choose a value for the first parameter of AC-2(3) Disable Accounts and write down my reason.",
+    "alt": "The live tool's review panel for AC-2(3) Disable Accounts, reading 0 of 2 parameters set. A dialog is open for the first parameter with a value and a short rationale filled in, above Confirm, Override and Close buttons."
+  },
+  {
+    "id": "value-in-text",
+    "label": "Value in the text",
+    "caption": "The value I chose now fills its slot in the control's text, and the rest of the text stays as NIST wrote it.",
+    "alt": "The same panel, now reading 1 of 2 parameters set. In the control text below it, the first blank is replaced by the chosen value, marked overridden, while the blank in part d still reads Assignment: organization-defined time period."
+  },
+  {
+    "id": "hard-block",
+    "label": "Hard block",
+    "caption": "I try to mark AC-2(3) compliant while its second parameter is still unset, and the tool refuses.",
+    "alt": "The Status menu is set to Compliant. Beneath it the tool shows its own message, Cannot mark compliant: 1 of 2 parameters still unreviewed in the Moderate baseline, with a link to open the unreviewed parameters. The panel header still reads status not recorded."
+  },
+  {
+    "id": "second-odp-decided",
+    "label": "Second parameter set",
+    "caption": "I decide the second parameter, the inactivity period, and the panel now reads 2 of 2 parameters set.",
+    "alt": "The panel reads 2 of 2 parameters set and status not recorded. Both parameters show their values, each marked overridden, and part d of the control text now shows the second value in place of its blank."
+  },
+  {
+    "id": "status-advances",
+    "label": "Status advances",
+    "caption": "With both parameters decided, I mark the control compliant and save it, and the tool accepts it.",
+    "alt": "The panel reads 2 of 2 parameters set and status compliant. The Status menu shows Compliant, and a Last updated time appears beside the Save status button."
+  },
+  {
+    "id": "evidence-recorded",
+    "label": "Evidence recorded",
+    "caption": "I add a reference to the evidence: a short note, an optional link and the date it was collected.",
+    "alt": "The Evidence section of the panel now holds a text box with a short note, an empty optional link box, a Collected date and a Remove button. The panel header still reads 2 of 2 parameters set and status compliant."
+  },
+  {
+    "id": "dashboard-rises",
+    "label": "Dashboard rises",
+    "caption": "I check the dashboard, and the compliant count has risen to 1 of 300 items, with 1 of 39 in Access Control.",
+    "alt": "The tool's Compliance dashboard. A headline figure of 0% with the count 1/300 sits above the line 1 of 300 items compliant in the Moderate baseline, a status legend and an overall progress bar with a thin green sliver. The Access Control family row below reads 2% (1/39)."
+  }
+]

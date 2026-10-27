@@ -7,8 +7,10 @@ import ScopeCard from './ScopeCard.astro';
 import ExternalLink from './ExternalLink.astro';
 import AiNote from './AiNote.astro';
 import Term from './Term.astro';
+import DemoSequence from './DemoSequence.astro';
 import { getCollection } from 'astro:content';
 import { splitTerms, type Glossary } from '../config/term-markup.ts';
+import { demoProjectId } from '../config/demo-beats.ts';
 
 interface Props {
   project: Project;
@@ -33,6 +35,8 @@ const decisionWhy = live && terms(live.decision.why);
 const stack = live && terms(live.stack);
 const liveUrl = evidenceUrl('live-tool');
 const repoUrl = evidenceUrl('repo');
+// "Skip demo" lands on the AI note's summary, the first thing after the demo.
+const aiNoteId = `${project.id}-ai-note`;
 ---
 
 <section id={project.anchor} data-section={project.id} class="project">
@@ -73,7 +77,8 @@ const repoUrl = evidenceUrl('repo');
             </div>
           )
         }
-        <AiNote note={project.aiNote} />
+        {project.id === demoProjectId && <DemoSequence skipTo={aiNoteId} />}
+        <AiNote note={project.aiNote} summaryId={aiNoteId} />
       </div>
     )
   }

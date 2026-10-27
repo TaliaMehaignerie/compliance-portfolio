@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
 import type { Project } from '../../src/config/projects-schema.ts';
+import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { shown } from './shown-text.ts';
 
 type Scope = Extract<Project, { status: 'in-progress' }>;
@@ -79,7 +80,10 @@ test.describe('project sections', () => {
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
     await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
-    await expect(section.locator('dl, img')).toHaveCount(0);
+    // The only images in the shell are the demo's seven frames (Story 2.2).
+    await expect(section.locator('dl')).toHaveCount(0);
+    await expect(section.locator('img')).toHaveCount(demoBeatIds.length);
+    await expect(section.locator('[data-demo-root] img')).toHaveCount(demoBeatIds.length);
   });
 
   test('badge: dot, label, 1px border at 40% of the status color, sunken fill at 75%', async ({ page }) => {

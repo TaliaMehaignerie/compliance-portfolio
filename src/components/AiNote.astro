@@ -6,13 +6,15 @@ import type { Project } from '../config/projects-schema.ts';
 
 interface Props {
   note: Extract<Project, { status: 'live' }>['aiNote'];
+  // Lets a link land on the summary: it is focusable, so the jump moves focus as well as scroll.
+  summaryId?: string;
 }
 
-const { note } = Astro.props;
+const { note, summaryId } = Astro.props;
 ---
 
 <details class="ai-note">
-  <summary class="ai-note__summary">How I used AI</summary>
+  <summary id={summaryId} class="ai-note__summary">How I used AI</summary>
   <div class="ai-note__body">
     <p><strong>What I used it for.</strong> {note.usedFor}</p>
     <p><strong>What it got wrong.</strong> {note.gotWrong}</p>
