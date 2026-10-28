@@ -10,7 +10,7 @@ import ExternalLink from './ExternalLink.astro';
 const projects = sortByStage((await getCollection('projects')).map((entry) => entry.data));
 ---
 
-<footer id="contact" class="footer" data-section="contact">
+<footer id="contact" class="footer" data-section="contact" data-card>
   <h2 class="footer__title">Contact</h2>
   <p class="footer__text">If you'd like to talk about a role or any of these projects, email is the best way to reach me.</p>
   <nav class="footer__links" aria-label="Contact">

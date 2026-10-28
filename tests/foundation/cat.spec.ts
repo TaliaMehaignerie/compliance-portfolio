@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cat } from '../../src/config/flags.ts';
+import { catPin } from '../../src/config/breakpoints.ts';
+import { collectBlockers, overlaps } from '../verify/lib/overlap.ts';
 import { poseNames, poses, shadows, viewBox } from '../../src/enhancements/cat/poses.ts';
 
 // Story 4.1: the cat's artwork and its static presence. The artwork tests read poses.ts directly and run
@@ -92,30 +94,14 @@ test.describe('the static cat on the pages', () => {
   const phone = { width: 390, height: 800 };
 
   // The painted cat (not its transparent box), and everything on the page it must not cover.
-  const measure = (page: Page) =>
-    page.evaluate(() => {
+  const measure = async (page: Page) => {
+    const found = await page.evaluate(() => {
       const rect = (r: DOMRect) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
       const root = document.querySelector<HTMLElement>('[data-cat-root]')!;
-      const art = root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect();
-      const host = root.parentElement!.getBoundingClientRect();
-      const text: ReturnType<typeof rect>[] = [];
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const parent = n.parentElement!;
-        if (!n.textContent!.trim() || parent.closest('[data-cat-root], [data-scenery-root], script, style, noscript')) continue;
-        if (!parent.checkVisibility({ checkVisibilityCSS: true })) continue;
-        const range = document.createRange();
-        range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) text.push(rect(r));
-      }
-      const controls = [...document.querySelectorAll('a, button, input, select, textarea, summary, [tabindex], [data-avoid]')]
-        .filter((e) => !e.closest('[data-cat-root]') && e.checkVisibility({ checkVisibilityCSS: true }))
-        .map((e) => rect(e.getBoundingClientRect()));
-      return { art: rect(art), host: rect(host), text, controls };
+      return { art: rect(root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect()), host: rect(root.parentElement!.getBoundingClientRect()) };
     });
-
-  type Box = { left: number; top: number; right: number; bottom: number };
-  const overlaps = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    return { ...found, ...(await collectBlockers(page)) };
+  };
 
   const pages = [
     { name: 'Landing', path: '/', host: '.summary' },
@@ -285,5 +271,247 @@ test.describe('the static cat on the pages', () => {
     expect(a4 + a5).toBeLessThanOrEqual(0.1000001);
     expect(a5).toBeLessThan(0);
     expect(found.flood).toContain('var(--color-cat-grain)');
+  });
+});
+
+// Story 4.2: the cat follows the section the reader is in.
+test.describe('the cat follows the story', () => {
+  test.skip(!cat, 'the cat flag is off: there is no cat to test');
+
+  const wide = { width: 1280, height: 800 };
+  const narrow = { width: 900, height: 800 };
+  const phone = { width: 390, height: 800 };
+
+  // The host each section's cat sits in, as a selector the cat's parent must match.
+  const hosts: Record<string, Record<string, string>> = {
+    '/': {
+      summary: '.summary',
+      'gap-analysis': '[data-section="gap-analysis"] .scope',
+      'nist-browser': '[data-section="nist-browser"] .project__card',
+      azure: '[data-section="azure"] .scope',
+      contact: 'footer.footer',
+    },
+    '/about/': {
+      'about-intro': '.about-intro__shelf',
+      background: '.about-intro__shelf',
+      'why-compliance': '.about-intro__shelf',
+      internship: '.about-card',
+      'outside-work': '.about-card',
+      contact: 'footer.footer',
+    },
+  };
+
+  type State = {
+    section: string | null;
+    hostOk: boolean;
+    pinned: boolean;
+    position: string;
+    art: { left: number; top: number; right: number; bottom: number };
+    page: { right: number };
+    card: { top: number; bottom: number };
+  };
+
+  const state = (page: Page, map: Record<string, string>): Promise<State> =>
+    page.evaluate((hostSelectors) => {
+      const root = document.querySelector<HTMLElement>('[data-cat-root]')!;
+      const section = document.documentElement.getAttribute('data-current-section');
+      const art = root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect();
+      const card = root.parentElement!.getBoundingClientRect();
+      return {
+        section,
+        hostOk: !!section && root.parentElement!.matches(hostSelectors[section]!) && root.getAttribute('data-cat-perch') === section,
+        pinned: root.hasAttribute('data-cat-pinned'),
+        position: getComputedStyle(root).position,
+        art: { left: art.left, top: art.top, right: art.right, bottom: art.bottom },
+        page: { right: document.querySelector('.page')!.getBoundingClientRect().right },
+        card: { top: card.top, bottom: card.bottom },
+      };
+    }, map);
+
+  const scrollTo = async (page: Page, fraction: number) => {
+    await page.evaluate((f) => window.scrollTo({ top: Math.round((document.documentElement.scrollHeight - innerHeight) * f), behavior: 'instant' }), fraction);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  const walk = async (page: Page, map: Record<string, string>) => {
+    const out: State[] = [];
+    for (let i = 0; i <= 80; i++) {
+      await scrollTo(page, i / 80);
+      out.push(await state(page, map));
+    }
+    return out;
+  };
+
+  for (const [path, map] of Object.entries(hosts)) {
+    test(`${path}: the cat is on the current section's card at every width, and visits each card in order`, async ({ page }) => {
+      for (const viewport of [wide, narrow, phone]) {
+        await page.setViewportSize(viewport);
+        await page.goto(path);
+        const states = await walk(page, map);
+        for (const s of states) expect(s.hostOk, `${viewport.width}px, section ${s.section}`).toBe(true);
+        const visited = states.map((s) => s.section).filter((s, i, all) => s !== all[i - 1]);
+        expect(visited).toEqual(Object.keys(map));
+      }
+    });
+  }
+
+  test('wide: pinned in the gutter, 30px tall, fixed, with no shadow, and it stays pinned after its card has scrolled away', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    const top = await state(page, hosts['/']!);
+    expect(top.pinned, 'riding at the top of the page').toBe(false);
+    expect(top.position).toBe('absolute');
+    await scrollTo(page, 0.3);
+    const s = await state(page, hosts['/']!);
+    expect(s.pinned).toBe(true);
+    expect(s.position).toBe('fixed');
+    expect(s.art.bottom - s.art.top, 'painted height').toBeGreaterThan(27.5);
+    expect(s.art.bottom - s.art.top, 'painted height').toBeLessThan(32.5);
+    expect(Math.abs(s.art.top - 24), 'pin line').toBeLessThan(1.5);
+    // Inside the 70px strip just right of the 900px column, and in its middle.
+    const gutter = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cat-gutter')));
+    expect(gutter).toBe(70);
+    expect(s.art.left).toBeGreaterThan(s.page.right);
+    expect(s.art.right).toBeLessThan(s.page.right + gutter);
+    expect(Math.abs((s.art.left + s.art.right) / 2 - (s.page.right + gutter / 2)), 'centred in the strip').toBeLessThan(2);
+    expect(await page.locator('[data-cat-shadow]').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+    // Its card may be long gone from the screen, and it is still pinned at the same place.
+    const before = s.art.top;
+    await scrollTo(page, 0.31);
+    expect((await state(page, hosts['/']!)).art.top).toBe(before);
+  });
+
+  test('wide: it hands over from pinned to riding the next card, and pins again, as the cards come and go', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    const seen: string[] = [];
+    for (const s of await walk(page, hosts['/']!)) {
+      // Riding puts the 56px cat's top above the pin line (24px) exactly when the card's top is under 80px.
+      expect(s.pinned, `section ${s.section}, card top ${Math.round(s.card.top)}`).toBe(s.card.top - 56 < 24);
+      if (!s.pinned) expect(Math.abs(s.art.bottom - s.card.top), 'riding on the edge').toBeLessThan(3);
+      seen.push(s.pinned ? 'pinned' : 'riding');
+    }
+    // It pins, un-pins and pins again down the page, not once and for ever.
+    expect(seen.filter((v, i) => v !== seen[i - 1]).length).toBeGreaterThan(4);
+  });
+
+  test('if the cat fails after it has moved and pinned, it goes back to the card it was rendered on, unpinned', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await scrollTo(page, 0.5);
+    expect((await state(page, hosts['/']!)).pinned).toBe(true);
+    // A section the page does not have: the cat finds no card for it.
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-current-section', 'no-such-section');
+      document.dispatchEvent(new CustomEvent('pf:sections:current-change', { detail: { current: 'no-such-section', previous: null } }));
+    });
+    const found = await page.evaluate(() => {
+      const root = document.querySelector('[data-cat-root]')!;
+      return { host: root.parentElement!.className, pinned: root.hasAttribute('data-cat-pinned'), perch: root.hasAttribute('data-cat-perch') };
+    });
+    expect(found).toEqual({ host: 'summary', pinned: false, perch: false });
+  });
+
+  test('narrow and phone: never pinned, and the cat scrolls away with its card', async ({ page }) => {
+    for (const viewport of [narrow, phone]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      for (const s of await walk(page, hosts['/']!)) {
+        expect(s.pinned).toBe(false);
+        expect(s.position).toBe('absolute');
+        // Feet on the card's top edge, wherever the card is.
+        expect(Math.abs(s.art.bottom - s.card.top), `${viewport.width}px`).toBeLessThan(3);
+      }
+    }
+  });
+
+  test('the first wide width is the pin threshold, and the 70px gutter fits beside the column at it', async ({ page }) => {
+    await page.goto('/');
+    const tokens = await page.evaluate(() => ({
+      gutter: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cat-gutter')),
+      column: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--content-max')),
+    }));
+    // 15px is a classic scrollbar.
+    expect(catPin).toBeGreaterThanOrEqual(tokens.column + 2 * tokens.gutter + 15);
+    expect(catPin).toBe(1060);
+    await page.setViewportSize({ width: catPin - 1, height: 800 });
+    await expect(page.locator('html')).toHaveAttribute('data-width', 'narrow');
+    await page.setViewportSize({ width: catPin, height: 800 });
+    await expect(page.locator('html')).toHaveAttribute('data-width', 'wide');
+  });
+
+  test('a width change moves the cat between riding and pinned without a reload', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await scrollTo(page, 0.3);
+    expect((await state(page, hosts['/']!)).pinned).toBe(true);
+    await page.setViewportSize(narrow);
+    await expect.poll(async () => (await state(page, hosts['/']!)).pinned).toBe(false);
+    await page.setViewportSize(wide);
+    await expect.poll(async () => (await state(page, hosts['/']!)).pinned).toBe(true);
+  });
+
+  test('a deep link finds the cat already on that card, pinned, and it never sat on an earlier project card', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { hosts: string[] }).hosts = seen;
+      new MutationObserver((records) => {
+        for (const r of records) for (const n of r.addedNodes) if (n instanceof Element && n.matches('[data-cat-root]')) seen.push(r.target instanceof Element ? r.target.className : '');
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/#nist-browser');
+    await page.waitForLoadState('networkidle');
+    const s = await state(page, hosts['/']!);
+    expect(s.hostOk).toBe(true);
+    expect(s.section).toBe('nist-browser');
+    expect(s.pinned).toBe(true);
+    // The cat's element is never put on the Assess card (a scope card) on the way to the linked one.
+    const moves = await page.evaluate(() => (window as unknown as { hosts: string[] }).hosts);
+    expect(moves.filter((c) => c.includes('scope'))).toEqual([]);
+  });
+
+  test('reduced motion: the cat just appears on the new card and nothing of the cat animates', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: wide, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await page.goto('/');
+    for (const s of await walk(page, hosts['/']!)) expect(s.hostOk).toBe(true);
+    const running = await page.evaluate(
+      () => document.getAnimations().filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-cat-root]')).length,
+    );
+    expect(running).toBe(0);
+    await context.close();
+  });
+
+  test('if the cat cannot find a card it stays on the one it was rendered on, unpinned', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.addInitScript(() => {
+      // Take every card hook away as soon as it is parsed, before the cat's script runs.
+      new MutationObserver(() => document.querySelectorAll('[data-card]').forEach((e) => e.removeAttribute('data-card'))).observe(document, {
+        childList: true,
+        subtree: true,
+      });
+    });
+    await page.goto('/#nist-browser');
+    await page.waitForLoadState('networkidle');
+    const found = await page.evaluate(() => {
+      const root = document.querySelector('[data-cat-root]')!;
+      return {
+        host: root.parentElement!.className,
+        pinned: root.hasAttribute('data-cat-pinned'),
+        perch: root.hasAttribute('data-cat-perch'),
+        art: root.querySelector('[data-cat-pose-art]') !== null,
+      };
+    });
+    expect(found).toEqual({ host: 'summary', pinned: false, perch: false, art: true });
+  });
+
+  test('the cat is still the same static, aria-hidden markup after it has moved', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    const root = page.locator('[data-cat-root]');
+    await expect(root).toHaveCount(1);
+    await expect(root).toHaveAttribute('aria-hidden', 'true');
+    await expect(root).toHaveAttribute('data-cat-pose', 'static');
+    await expect(root.locator('button, a, [tabindex], [role], input')).toHaveCount(0);
   });
 });

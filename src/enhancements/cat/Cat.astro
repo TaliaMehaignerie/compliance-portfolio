@@ -6,7 +6,8 @@
 // any trace of it; the one exception is the grain filter's id (`cat-grain`), which verify also looks for.
 // That id is page-global, so a page holds one cat; a second would need its own filter id.
 // The host element supplies the positioning context (position: relative) and, for the photo, must not
-// clip its overflow.
+// clip its overflow. cat.ts moves the cat to the card of the section the reader is in (every card carries
+// the neutral `data-card` hook) and pins it in the right gutter at wide width.
 import { poses, shadows, viewBox } from './poses.ts';
 
 interface Props {
@@ -50,6 +51,17 @@ const shadow = shadows[pose];
   </svg>
 </div>
 
+<script>
+  import './cat.ts';
+</script>
+
+<style is:global>
+  /* Every card is a positioning context for the cat. */
+  [data-card] {
+    position: relative;
+  }
+</style>
+
 <style>
   /* The artwork is drawn in a 120 x 100 box; a sitting cat is about 71.6 of those units tall, and
      --cat-size is that height in pixels, so --cat-u is the size of one unit. */
@@ -59,6 +71,9 @@ const shadow = shadows[pose];
     --cat-scale: 1;
     --cat-u: calc(var(--cat-size) / 71.6);
     --cat-inset: 26px;
+    /* The two numbers cat.ts reads: the riding cat's height, and how far below the viewport top a pinned cat sits. */
+    --cat-ride-size: 56px;
+    --cat-pin-top: 24px;
     position: absolute;
     z-index: var(--z-cat);
     width: calc(120 * var(--cat-u));
@@ -72,6 +87,23 @@ const shadow = shadows[pose];
 
   [data-cat-place='photo'] {
     --cat-inset: 14px;
+  }
+
+  /* Pinned (wide width only): out of the card and fixed in the gutter, smaller, centred in the strip
+     --cat-gutter wide just right of the --content-max column. The painted cat's top is --cat-pin-top down
+     and the middle of its painted width is 67.6 units into the box. There is no edge for a shadow to fall on. */
+  [data-cat-pinned] {
+    --cat-size: 30px;
+    --cat-scale: calc(30 / 56);
+    position: fixed;
+    top: calc(var(--cat-pin-top) - 25.8 * var(--cat-u));
+    right: auto;
+    bottom: auto;
+    left: calc(50% + var(--content-max) / 2 + var(--cat-gutter) / 2 - 67.6 * var(--cat-u));
+  }
+
+  [data-cat-pinned] [data-cat-shadow] {
+    display: none;
   }
 
   [data-cat-art] {

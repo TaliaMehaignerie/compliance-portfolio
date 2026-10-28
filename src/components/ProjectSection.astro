@@ -49,7 +49,7 @@ const aiNoteId = `${project.id}-ai-note`;
     project.status === 'in-progress' ? (
       <ScopeCard project={project} glossary={glossary} seen={seen} />
     ) : (
-      <div class="project__card">
+      <div class="project__card" data-card>
         <p class="project__description">
           {description!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>

@@ -15,6 +15,7 @@ import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
 import { flagFileProblems } from './lib/flag-files.ts';
 import { blend, declarationProblems, expectedTones, lightStrengths, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
+import { overlapProblems, overlaps } from './lib/overlap.ts';
 import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
 import { diffLines, normalizeText, textDifferences } from './lib/text-diff.ts';
@@ -532,5 +533,34 @@ test.describe('verify report', () => {
     const image = { data: new Uint8Array([255, 255, 255]), width: 1, height: 1, channels: 3 };
     const failures = contrastFailures([{ text: 'Odd', color: [Number.NaN, 0, 0, 1], rect: { x: 0, y: 0, width: 1, height: 1 } }], image, '/');
     expect(failures).toHaveLength(1);
+  });
+});
+
+test.describe('cat overlap', () => {
+  const art = { left: 100, top: 100, right: 150, bottom: 150 };
+
+  test('boxes that share only an edge do not overlap; a shared corner pixel does', () => {
+    expect(overlaps(art, { left: 150, top: 100, right: 200, bottom: 150 })).toBe(false);
+    expect(overlaps(art, { left: 100, top: 150, right: 150, bottom: 200 })).toBe(false);
+    expect(overlaps(art, { left: 149, top: 149, right: 200, bottom: 200 })).toBe(true);
+    expect(overlaps(art, { left: 0, top: 0, right: 99, bottom: 99 })).toBe(false);
+  });
+
+  test('a box inside the cat, around it, or crossing it overlaps', () => {
+    expect(overlaps(art, { left: 110, top: 110, right: 120, bottom: 120 })).toBe(true);
+    expect(overlaps(art, { left: 0, top: 0, right: 500, bottom: 500 })).toBe(true);
+    expect(overlaps(art, { left: 140, top: 0, right: 160, bottom: 500 })).toBe(true);
+  });
+
+  test('text, a control and an avoided region under the cat are each named; clear ones are not', () => {
+    const clear = { left: 300, top: 300, right: 400, bottom: 320 };
+    expect(overlapProblems(art, { text: [clear], controls: [clear] })).toEqual([]);
+    const found = overlapProblems(art, {
+      text: [{ left: 120, top: 120, right: 200, bottom: 140 }, clear],
+      controls: [{ left: 90, top: 90, right: 110, bottom: 110 }],
+    });
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(/^text at 120,120 to 200,140 is under the cat at 100,100 to 150,150$/);
+    expect(found[1]).toMatch(/control or avoided region at 90,90/);
   });
 });

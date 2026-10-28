@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { listPages } from './lib/files.ts';
-import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
+import { ancestorChain, ancestorProblems, stickyShifts } from './lib/sticky.ts';
 import { pageUrl, targets } from './lib/targets.ts';
 
 const wide = { width: 1280, height: 800 };
@@ -15,23 +15,7 @@ test('the demo stage stays sticky at wide width and no ancestor can break it', a
   await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '', { timeout: 10_000 });
 
   // Every ancestor of the stage, up to <html>, with the styles that would break sticking.
-  const chain = await page.evaluate((): AncestorStyle[] => {
-    const out: AncestorStyle[] = [];
-    for (let el = document.querySelector('[data-demo-stage]')!.parentElement; el; el = el.parentElement) {
-      const s = getComputedStyle(el);
-      const cls = el.classList[0] ? `.${el.classList[0]}` : '';
-      out.push({
-        label: `<${el.tagName.toLowerCase()}${cls}>`,
-        transform: s.transform,
-        filter: s.filter,
-        willChange: s.willChange,
-        contain: s.contain,
-        overflowX: s.overflowX,
-        overflowY: s.overflowY,
-      });
-    }
-    return out;
-  });
+  const chain = await ancestorChain(page, '[data-demo-stage]');
   expect(chain.length).toBeGreaterThan(2);
   expect(ancestorProblems(chain)).toEqual([]);
 

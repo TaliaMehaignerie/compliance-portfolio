@@ -45,7 +45,7 @@ const decisions = [
   <PageHeader variant="about" />
   <main>
     <section class="about-intro" data-section="about-intro">
-      <div class="about-intro__shelf">
+      <div class="about-intro__shelf" data-card>
         <div class="about-intro__photo">
           <Image
             src={photo}
@@ -91,7 +91,7 @@ const decisions = [
       </p>
     </section>
 
-    <section class="about-card" data-section="internship">
+    <section class="about-card" data-section="internship" data-card>
       <h2>Internship</h2>
       <p class="about-card__opening">
         <RichText glossary={glossary}

@@ -18,7 +18,7 @@ const goal = splitTerms(project.goal, glossary, seen);
 const planned = project.planned.map((item) => splitTerms(item, glossary, seen));
 ---
 
-<div class="scope">
+<div class="scope" data-card>
   <dl class="scope__list">
     <dt>Stage</dt>
     <dd>{project.stage}</dd>
