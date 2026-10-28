@@ -112,6 +112,8 @@ test.describe('lifecycle diagram', () => {
     await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
     await page.keyboard.press('Tab');
     const first = page.locator('nav.life a.node').first();
+    // The summary card's "Pet the cat" button comes first in reading order when the cat is there.
+    if ((await page.locator('[data-cat-button]').count()) > 0 && (await page.locator('[data-cat-button]').evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
     await expect(first).toBeFocused();
     await expect(first).toHaveCSS('border-top-color', accent);
     await expect(first).toHaveCSS('outline-width', '2px');

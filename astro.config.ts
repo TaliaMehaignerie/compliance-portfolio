@@ -23,7 +23,18 @@ export default defineConfig({
   build: { format: 'directory' },
   // Astro inlines small scripts by default. Enhancement modules must ship as external files so the
   // motion gate stays the only inline script on the page.
-  vite: { build: { assetsInlineLimit: 0 }, resolve: { alias: flourishes } },
+  vite: {
+    build: {
+      assetsInlineLimit: 0,
+      // The cat's controller is the one door other flourishes use (the easter egg's own script imports it),
+      // so it is its own chunk: every importer then shares the one instance the cat registers itself in.
+      rollupOptions: {
+        // Exports keep their names, so a script that imports the controller (and a test) finds `acquire` and `onPet`.
+        output: { minifyInternalExports: false, manualChunks: (id) => (id.replace(/\\/g, '/').endsWith('/src/enhancements/cat/controller.ts') ? 'cat-controller' : undefined) },
+      },
+    },
+    resolve: { alias: flourishes },
+  },
   fonts: [
     {
       provider: fontProviders.fontsource(),

@@ -1,7 +1,9 @@
 ---
 // The cat: a small, round, black decorative cat that sits on a card's top edge. This story draws only
 // the static sitting pose, as plain markup with no script, so JS off, reduced motion and phones all
-// get the same cat. It is aria-hidden, not a button, takes no layout space and ignores the pointer.
+// get the same cat. The artwork is aria-hidden (the root itself is not, because with JS on cat.ts adds the
+// one "Pet the cat" button to it); the root takes no layout space and ignores the pointer, and only the
+// button takes it.
 // Every hook and selector is a `data-cat-*` attribute, so a build with the flag off can be checked for
 // any trace of it; the one exception is the grain filter's id (`cat-grain`), which verify also looks for.
 // That id is page-global, so a page holds one cat; a second would need its own filter id.
@@ -24,11 +26,10 @@ const shadow = shadows[pose];
   data-cat-root
   data-cat-place={place}
   data-cat-pose={pose}
-  aria-hidden="true"
   style={`--cat-shadow-left:${shadow.cx - shadow.rx};--cat-shadow-width:${shadow.rx * 2};--cat-shadow-strength:${shadow.opacity}`}
 >
-  <span data-cat-shadow></span>
-  <svg data-cat-art viewBox={viewBox} focusable="false">
+  <span data-cat-shadow aria-hidden="true"></span>
+  <svg data-cat-art viewBox={viewBox} focusable="false" aria-hidden="true">
     <defs>
       <!-- Grain: noise tinted with the grain token, at most 10% alpha, kept inside the silhouette. -->
       <filter id="cat-grain" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
@@ -127,14 +128,63 @@ const shadow = shadows[pose];
     transition-duration: 0.8s;
   }
 
+  /* The purr lines drift a little under full motion; reduced motion and phones draw them still. */
+  [data-cat-alive] [data-cat-purr] {
+    animation: cat-purr 0.45s ease-in-out infinite alternate;
+  }
+
+  /* The "Pet the cat" button (cat.ts adds it): an invisible box over the sitting cat's painted area
+     (25.5 to 109.7 units across, 25.8 to 97.4 down), so it never covers anything the cat does not. */
+  [data-cat-button] {
+    position: absolute;
+    left: calc(25.5 * var(--cat-u));
+    top: calc(25.8 * var(--cat-u));
+    width: calc(84.2 * var(--cat-u));
+    height: calc(71.6 * var(--cat-u));
+    min-width: 24px;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The ring of every control, 2px, but 4px out for the cat so it clears the artwork. */
+  [data-cat-button]:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 4px;
+  }
+
+  @media (max-width: 560px) {
+    [data-cat-button] {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+
   /* A hidden tab pauses every cat animation. */
   [data-cat-root][data-cat-paused] [data-cat-art],
   [data-cat-root][data-cat-paused] [data-cat-tail],
   [data-cat-root][data-cat-paused] [data-cat-eyes],
+  [data-cat-root][data-cat-paused] [data-cat-purr],
   [data-cat-root][data-cat-paused] [data-cat-moth] svg {
     animation-play-state: paused;
   }
 
+  @keyframes cat-purr {
+    from {
+      transform: translate(-0.7px, 0);
+    }
+    to {
+      transform: translate(0.7px, -0.5px);
+    }
+  }
   @keyframes cat-breathe {
     0%,
     100% {

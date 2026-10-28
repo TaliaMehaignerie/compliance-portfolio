@@ -15,7 +15,8 @@
 // Attributes on the cat's root, all its own: data-cat-alive (idle CSS on), data-cat-moving (a sequence is
 // playing), data-cat-flying (in the air: no contact shadow), data-cat-paused (hidden tab), data-cat-pose.
 import { demoFinalBeatEvent } from '../events.ts';
-import { mothArt, mothViewBox, poses, shadows, type PoseName } from './poses.ts';
+import { mothArt, mothViewBox, type PoseName } from './poses.ts';
+import { showPose } from './pose.ts';
 
 const hopMs = 900;
 const stretchMs = 450;
@@ -31,14 +32,18 @@ export type Transition = { from: number; to: number; count: number; landing: boo
 export type Motion = {
   start(index: number, landing: boolean, count: number): void;
   stop(): void;
+  // Cuts a hop, a stretch or a curl short, at its end state.
+  interrupt(): void;
+  // While held (the controller has the cat) the cat does not curl on the final beat or follow the cursor.
+  hold(on: boolean): void;
+  // Puts the cat at rest for the section it is in: the arrival pose, with no hop.
+  rest(index: number, landing: boolean, count: number): void;
   snapshot(fromCard: HTMLElement | null): Snapshot;
   transition(t: Transition): void;
 };
 
 type Step = { ms: number; frame?: (p: number) => void; done?: () => void };
 type Sequence = { steps: Iterator<Step>; final: () => void };
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // Kept at module level, not per createMotion: cat.ts makes a new motion each time the mode comes back
 // (reduced motion off, a window widened past the phone width), and the pounce is once per page load and a
@@ -48,22 +53,19 @@ let woken = false;
 
 export function createMotion(root: HTMLElement): Motion {
   const art = root.querySelector<SVGElement>('[data-cat-art]')!;
-  const artGroup = root.querySelector<SVGGElement>('[data-cat-pose-art]')!;
+  // Without the pose group nothing here can work, and cat.ts takes that as a failure and keeps the static cat.
+  if (!root.querySelector('[data-cat-pose-art]')) throw new Error('the cat has no pose group');
   const html = document.documentElement;
 
   let running = false;
+  let held = false;
   let moth: HTMLElement | null = null;
   // The moth after it has landed with the cat: fading out, and still the cat's to remove.
   let fading: { el: HTMLElement; timer: number } | null = null;
 
   // ---- poses ----
   function setPose(name: PoseName) {
-    artGroup.innerHTML = poses[name];
-    root.setAttribute('data-cat-pose', name);
-    const shadow = shadows[name];
-    root.style.setProperty('--cat-shadow-left', String(shadow.cx - shadow.rx));
-    root.style.setProperty('--cat-shadow-width', String(shadow.rx * 2));
-    root.style.setProperty('--cat-shadow-strength', String(shadow.opacity));
+    showPose(root, name);
     look(0, 0);
   }
   const pose = () => root.getAttribute('data-cat-pose');
@@ -241,6 +243,8 @@ export function createMotion(root: HTMLElement): Motion {
   function aim() {
     looking = 0;
     const eyes = root.querySelector('[data-cat-eyes]');
+    // Held: the holder aims the pupils (handle.look), not the cursor.
+    if (held) return;
     if (!running || !pointer || !eyes || pose() !== 'sitting' || root.hasAttribute('data-cat-moving')) {
       if (running) look(0, 0);
       return;
@@ -259,10 +263,21 @@ export function createMotion(root: HTMLElement): Motion {
     if (!looking) looking = requestAnimationFrame(aim);
   };
 
+  // Arrival: nothing hops. The top of Landing is loafed, the footer asleep, everywhere else sitting.
+  function rest(index: number, landing: boolean, count: number) {
+    const asleep = index === count - 1 && count > 1;
+    const loafed = landing && index === 0 && !woken;
+    if (loafed) setPose('loaf');
+    else if (asleep) setPose('curled');
+    else setPose('sitting');
+    if (!loafed) woken = true;
+  }
+
   // ---- the demo's final beat ----
   const onFinalBeat = () => {
     // Not while hopping, and not on top of the footer's sleep.
-    if (!running || sequence || pose() === 'curled') return;
+    // Not while hopping, held, asleep, or purring: a curl on top of a purr would leave them fighting.
+    if (!running || held || sequence || pose() === 'curled' || root.hasAttribute('data-cat-purring')) return;
     play(curl(), () => setPose('sitting'));
   };
 
@@ -272,13 +287,7 @@ export function createMotion(root: HTMLElement): Motion {
     start(index, landing, count) {
       if (running) return;
       running = true;
-      // Arrival: nothing hops. The top of Landing is loafed, the footer asleep, everywhere else sitting.
-      const asleep = index === count - 1 && count > 1;
-      const loafed = landing && index === 0 && !woken;
-      if (loafed) setPose('loaf');
-      else if (asleep) setPose('curled');
-      else setPose('sitting');
-      if (!loafed) woken = true;
+      rest(index, landing, count);
       root.setAttribute('data-cat-alive', '');
       onVisibility();
       document.addEventListener('visibilitychange', onVisibility);
@@ -302,12 +311,23 @@ export function createMotion(root: HTMLElement): Motion {
       for (const name of ['data-cat-alive', 'data-cat-moving', 'data-cat-flying', 'data-cat-paused']) root.removeAttribute(name);
       for (const name of ['--cat-look-x', '--cat-look-y']) root.style.removeProperty(name);
       // The static pose, as Cat.astro renders it.
-      artGroup.innerHTML = poses.static;
-      root.setAttribute('data-cat-pose', 'static');
-      const shadow = shadows.static;
-      root.style.setProperty('--cat-shadow-left', String(shadow.cx - shadow.rx));
-      root.style.setProperty('--cat-shadow-width', String(shadow.rx * 2));
-      root.style.setProperty('--cat-shadow-strength', String(shadow.opacity));
+      showPose(root, 'static');
+    },
+
+    interrupt: settle,
+
+    hold(on) {
+      held = on;
+      if (on) {
+        settle();
+        look(0, 0);
+      }
+    },
+
+    rest(index, landing, count) {
+      if (!running) return;
+      settle();
+      rest(index, landing, count);
     },
 
     // Taken before cat.ts moves the cat: where its feet are on the screen now.

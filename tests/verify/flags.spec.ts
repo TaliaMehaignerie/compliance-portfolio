@@ -56,4 +56,9 @@ test('the default build carries the cat bundle and its motion chunk only when th
   expect(chunk(targets.default.dir, motionChunk).length > 0).toBe(exported.cat);
   expect(chunk(targets.flagsOff.dir, catScript)).toEqual([]);
   expect(chunk(targets.flagsOff.dir, motionChunk)).toEqual([]);
+  // Story 4.4: the purr module, its clip and the controller (its own chunk, shared with the easter egg's script).
+  for (const pattern of [/(^|\/)purr\.[^/]*\.js$/, /(^|\/)purr\.[^/]*\.mp3$/, /(^|\/)cat-controller\.[^/]*\.js$/]) {
+    expect(chunk(targets.default.dir, pattern).length > 0, String(pattern)).toBe(exported.cat);
+    expect(chunk(targets.flagsOff.dir, pattern), String(pattern)).toEqual([]);
+  }
 });

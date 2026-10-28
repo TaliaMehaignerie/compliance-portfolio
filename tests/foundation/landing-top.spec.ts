@@ -66,7 +66,8 @@ test.describe('landing top', () => {
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(card.locator('.summary__lede')).toContainText("I'm looking for an entry-level compliance analyst role");
     await expect(card.locator('li')).toHaveText(['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern']);
-    await expect(card.locator('a, button')).toHaveCount(0);
+    // The cat's own button (Story 4.4) is the one control on the card; it is not part of the card's content.
+    await expect(card.locator('a, button:not([data-cat-button])')).toHaveCount(0);
   });
 
   test('narrative: text-muted, left-aligned, about 38em, 36px margins', async ({ page }) => {

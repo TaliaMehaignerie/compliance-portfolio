@@ -245,7 +245,7 @@ const art = {
       <path d="M37.38 49.88 Q41.94 43.16 46.5 49.88" fill="none" stroke="var(--color-cat-iris)" stroke-width="2.21" stroke-linecap="round"/>
       <path d="M54.73 49.88 Q59.29 43.16 63.85 49.88" fill="none" stroke="var(--color-cat-iris)" stroke-width="2.21" stroke-linecap="round"/>
       </g>
-      <g fill="none" stroke="var(--color-purr-lines)" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round">
+      <g data-cat-purr fill="none" stroke="var(--color-purr-lines)" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round">
       <path d="M26.9 42.5 q-3.5 5.5 0 11"/>
       <path d="M21.4 39 q-5.5 9 0 18"/>
       <path d="M76.34 42.5 q3.5 5.5 0 11"/>

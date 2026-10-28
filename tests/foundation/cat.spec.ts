@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { cat } from '../../src/config/flags.ts';
 import { catPin } from '../../src/config/breakpoints.ts';
@@ -113,14 +114,18 @@ test.describe('the static cat on the pages', () => {
 
   for (const { name, path, host } of pages) {
     test.describe(name, () => {
-      test('has one aria-hidden cat that is plain markup, not a button, sitting on the host', async ({ page }) => {
+      test('has one cat with decorative art and one pet button, sitting on the host', async ({ page }) => {
         await page.setViewportSize(wide);
         await page.goto(path);
         await expect(page.locator('[data-cat-root]')).toHaveCount(1);
         const root = page.locator('[data-cat-root]');
-        await expect(root).toHaveAttribute('aria-hidden', 'true');
+        // The artwork is decorative; the one control is the pet button (Story 4.4).
+        await expect(root.locator('[data-cat-art]')).toHaveAttribute('aria-hidden', 'true');
+        await expect(root.locator('[data-cat-shadow]')).toHaveAttribute('aria-hidden', 'true');
         await expect(root).toHaveAttribute('data-cat-pose', 'static');
-        await expect(root.locator('button, a, [tabindex], [role], input')).toHaveCount(0);
+        await expect(root.locator('button')).toHaveCount(1);
+        await expect(root.locator('button')).toHaveAttribute('aria-label', 'Pet the cat');
+        await expect(root.locator('a, [tabindex], [role], input, [data-cat-art] *[tabindex]')).toHaveCount(0);
         expect(await root.evaluate((el, selector) => el.parentElement!.matches(selector), host)).toBe(true);
         const style = await root.evaluate((el) => {
           const s = getComputedStyle(el);
@@ -204,6 +209,8 @@ test.describe('the static cat on the pages', () => {
           await page.goto(path);
           await expect(page.locator('[data-cat-root]')).toHaveCount(1);
           await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-pose', 'static');
+          // With JS off there is no button: the cat is decoration only.
+          if (options.javaScriptEnabled === false) await expect(page.locator('[data-cat-button]')).toHaveCount(0);
           const { art } = await measure(page);
           expect(art.bottom - art.top).toBeGreaterThan(53);
           await context.close();
@@ -510,14 +517,15 @@ test.describe('the cat follows the story', () => {
     expect(found).toEqual({ host: 'summary', pinned: false, perch: false, art: true });
   });
 
-  test('the cat is still the same static, aria-hidden markup after it has moved', async ({ page }) => {
+  test('the cat is still the same static markup, with its one button, after it has moved', async ({ page }) => {
     await page.setViewportSize(wide);
     await page.goto('/#nist-browser');
     const root = page.locator('[data-cat-root]');
     await expect(root).toHaveCount(1);
-    await expect(root).toHaveAttribute('aria-hidden', 'true');
+    await expect(root.locator('[data-cat-art]')).toHaveAttribute('aria-hidden', 'true');
     await expect(root).toHaveAttribute('data-cat-pose', 'static');
-    await expect(root.locator('button, a, [tabindex], [role], input')).toHaveCount(0);
+    await expect(root.locator('button')).toHaveCount(1);
+    await expect(root.locator('a, [tabindex], [role], input')).toHaveCount(0);
   });
 });
 
@@ -535,7 +543,8 @@ test.describe('the cat moves between cards and lives on them', () => {
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   };
   // Scrolls to the first position where the section observer names this section (same arithmetic as the page).
-  const toSection = async (page: Page, id: string) => {
+  // `arrive` false for a cat that is held and so will not follow.
+  const toSection = async (page: Page, id: string, arrive = true) => {
     const layout = await page.evaluate(() => {
       const sections = [...document.querySelectorAll('[data-section]')];
       return {
@@ -553,7 +562,7 @@ test.describe('the cat moves between cards and lives on them', () => {
     }
     expect(target, `a scroll position for ${id}`).toBeGreaterThanOrEqual(0);
     await jump(page, target);
-    await arrived(page, id);
+    if (arrive) await arrived(page, id);
   };
   // Records every pose the cat shows, from before the page's scripts run.
   const recordPoses = (page: Page) =>
@@ -962,5 +971,446 @@ test.describe('the cat moves between cards and lives on them', () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
     expect(await poseOf(page)).toBe('static');
+  });
+
+  // ---- Story 4.4: pet the cat ----
+  // A stand-in for the browser's Audio that counts what is made and played, so the page can be asked
+  // whether the clip was touched. (The committed clip is an empty placeholder.)
+  const stubAudio = (page: Page) =>
+    page.addInitScript(() => {
+      const log = { made: [] as string[], plays: 0, volumes: [] as number[] };
+      (window as unknown as { audioLog: typeof log }).audioLog = log;
+      class FakeAudio {
+        src: string;
+        volume = 1;
+        currentTime = 0;
+        constructor(src?: string) {
+          this.src = src ?? '';
+          log.made.push(this.src);
+        }
+        play() {
+          log.plays++;
+          log.volumes.push(this.volume);
+          return Promise.resolve();
+        }
+      }
+      (window as unknown as { Audio: typeof FakeAudio }).Audio = FakeAudio;
+    });
+  const audioLog = (page: Page) =>
+    page.evaluate(() => (window as unknown as { audioLog: { made: string[]; plays: number; volumes: number[] } }).audioLog);
+  const petButton = (page: Page) => page.getByRole('button', { name: 'Pet the cat' });
+
+  test('one button named "Pet the cat", last in its card, reached by Tab after the card\'s own content, with the ring 2px at 4px', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await expect(petButton(page)).toHaveCount(1);
+    await expect(page.locator('[data-cat-button]')).toHaveCount(1);
+    // In reading order: after everything else in the card it sits on.
+    expect(
+      await page.locator('[data-cat-button]').evaluate((el) => {
+        const card = el.closest('[data-card]')!;
+        const last = [...card.querySelectorAll('*')].filter((e) => !e.closest('[data-cat-root]') && !['SCRIPT', 'STYLE'].includes(e.tagName)).at(-1)!;
+        return !!(last.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+      }),
+    ).toBe(true);
+    await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(petButton(page)).toBeFocused();
+    const ring = (await page.evaluate(() => {
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--color-focus-ring)';
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    })) as string;
+    await expect(petButton(page)).toHaveCSS('outline-width', '2px');
+    await expect(petButton(page)).toHaveCSS('outline-style', 'solid');
+    await expect(petButton(page)).toHaveCSS('outline-offset', '4px');
+    await expect(petButton(page)).toHaveCSS('outline-color', ring);
+  });
+
+  for (const [label, viewport, least] of [
+    ['wide', wide, 24],
+    ['pinned', wide, 24],
+    ['narrow', { width: 900, height: 800 }, 24],
+    ['phone', { width: 390, height: 800 }, 44],
+  ] as const) {
+    test(`the button is at least ${least}px each way at ${label} width and sits over the cat, covering no text`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/');
+      if (label === 'pinned') await jump(page, 900);
+      const box = await page.locator('[data-cat-button]').boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(least);
+      expect(box!.height).toBeGreaterThanOrEqual(least);
+      const { art } = await page.evaluate(() => ({ art: document.querySelector('[data-cat-pose-art]')!.getBoundingClientRect() }));
+      // Over the painted cat (within a pixel or two), so wherever it is, it covers what the cat covers.
+      expect(box!.x).toBeGreaterThan(art.left - 20);
+      expect(box!.x + box!.width).toBeLessThan(art.right + 20);
+      const blockers = await collectBlockers(page);
+      expect(overlapProblems({ left: box!.x, top: box!.y, right: box!.x + box!.width, bottom: box!.y + box!.height }, blockers)).toEqual([]);
+    });
+  }
+
+  test('nothing touches the clip on load, scroll, hover or focus', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await stubAudio(page);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-button]')).toHaveCount(1);
+    for (const y of [700, 1900, 99999, 0]) {
+      await jump(page, y);
+      await page.waitForTimeout(100);
+    }
+    await petButton(page).hover();
+    await petButton(page).focus();
+    await page.mouse.move(10, 10);
+    expect(await audioLog(page)).toEqual({ made: [], plays: 0, volumes: [] });
+  });
+
+  for (const [how, activate] of [
+    ['a click', (page: Page) => petButton(page).click()],
+    ['Enter', async (page: Page) => (await petButton(page).focus(), page.keyboard.press('Enter'))],
+    ['Space', async (page: Page) => (await petButton(page).focus(), page.keyboard.press('Space'))],
+  ] as const) {
+    test(`${how} makes the sitting cat purr for about 2s with one quiet clip, then it sits again`, async ({ page }) => {
+      await page.setViewportSize(wide);
+      await stubAudio(page);
+      await recordPoses(page);
+      await page.goto('/#nist-browser');
+      await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+      await activate(page);
+      await expect.poll(() => poseOf(page)).toBe('purring');
+      await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-purring', '');
+      // The lines drift under full motion.
+      await expect.poll(() => catAnimations(page)).toContain('cat-purr');
+      const log = await audioLog(page);
+      expect(log.plays).toBe(1);
+      expect(log.made).toHaveLength(1);
+      expect(log.made[0]).toMatch(/purr[^/]*\.mp3$/);
+      expect(log.volumes[0]).toBeLessThanOrEqual(0.5);
+      await page.waitForTimeout(1500);
+      expect(await poseOf(page)).toBe('purring');
+      await expect.poll(() => poseOf(page), { timeout: 4000 }).toBe('sitting');
+      await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-purring', '');
+      expect(await posesSeen(page)).toEqual(['sitting', 'purring', 'sitting']);
+    });
+  }
+
+  test('a tap works too', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: wide, hasTouch: true });
+    const page = await context.newPage();
+    await stubAudio(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).tap();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    expect((await audioLog(page)).plays).toBe(1);
+    await context.close();
+  });
+
+  for (const [label, options, viewport] of [
+    ['reduced motion', { reducedMotion: 'reduce' as const }, wide],
+    ['a phone width', {}, { width: 390, height: 800 }],
+  ] as const) {
+    test(`${label}: the cat shows the content face with still lines, and the sound still plays`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, viewport, ...options });
+      const page = await context.newPage();
+      await stubAudio(page);
+      await page.goto('/');
+      await expect(page.locator('[data-cat-button]')).toHaveCount(1);
+      await petButton(page).click();
+      await expect.poll(() => poseOf(page)).toBe('purring');
+      expect(await page.locator('[data-cat-purr]').count()).toBe(1);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      expect((await audioLog(page)).plays).toBe(1);
+      // It settles back to the static pose.
+      await expect.poll(() => poseOf(page), { timeout: 4000 }).toBe('static');
+      await context.close();
+    });
+  }
+
+  test('a pet cuts a hop short and purrs; a second pet restarts the 2s', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'azure');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    await petButton(page).click();
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-moving', '');
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    expect(await page.locator('[data-cat-art]').evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+    await page.waitForTimeout(1500);
+    await petButton(page).click();
+    await page.waitForTimeout(1000);
+    expect(await poseOf(page), 'restarted, so still purring 2.5s after the first').toBe('purring');
+    await expect.poll(() => poseOf(page), { timeout: 4000 }).toBe('sitting');
+  });
+
+  test('a purr ends when the cat changes section, and the hop plays as usual', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    await toSection(page, 'azure');
+    await settled(page);
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-purring', '');
+    expect(await poseOf(page)).toBe('sitting');
+    // The purr's end and the hop's start happen in one task, so the pose between them is never observed.
+    expect(await posesSeen(page)).toEqual(['sitting', 'purring', 'hop', 'sitting']);
+  });
+
+  test('a sleeping cat purrs and settles back to sleep', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#contact');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('curled');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    await expect.poll(() => poseOf(page), { timeout: 4000 }).toBe('curled');
+  });
+
+  // The controller: its own chunk, so that the easter egg's script and the cat share one instance.
+  type Controller = {
+    acquire(): { pose(n: string): void; look(x: number, y: number): void; purr(): void; release(): void } | null;
+    onPet(l: () => void): () => void;
+  };
+  const controllerUrl = () => {
+    const file = readdirSync('dist/_astro').find((f) => /^cat-controller\..*\.js$/.test(f));
+    expect(file, 'the controller chunk in the build').toBeTruthy();
+    return `/_astro/${file}`;
+  };
+  const withController = async (page: Page) => {
+    await page.evaluate(async (url) => {
+      (window as unknown as { ctl: Controller }).ctl = ((await import(/* @vite-ignore */ url)) as { controller: Controller }).controller;
+    }, controllerUrl());
+  };
+
+  test('the controller: one holder at a time, pets are announced, the cat drives from its handle, and release puts it back at rest without a hop', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await withController(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { ctl: Controller; pets: number; handle: ReturnType<Controller['acquire']>; second: unknown };
+      w.pets = 0;
+      w.ctl.onPet(() => w.pets++);
+      w.handle = w.ctl.acquire();
+      w.second = w.ctl.acquire();
+    });
+    expect(await page.evaluate(() => (window as unknown as { handle: unknown }).handle !== null)).toBe(true);
+    expect(await page.evaluate(() => (window as unknown as { second: unknown }).second)).toBeNull();
+    // The button still announces a pet, but the cat does not purr on its own account.
+    await petButton(page).click();
+    expect(await page.evaluate(() => (window as unknown as { pets: number }).pets)).toBe(1);
+    await page.waitForTimeout(200);
+    expect(await poseOf(page)).toBe('sitting');
+    // Held: it does not follow the story, curl on the final beat or hop.
+    await toSection(page, 'azure', false);
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('pf:demo:final-beat')));
+    await page.waitForTimeout(300);
+    expect(await page.locator('[data-cat-root]').getAttribute('data-cat-perch')).toBe('nist-browser');
+    expect(await poseOf(page)).toBe('sitting');
+    // It does what the handle says.
+    await page.evaluate(() => (window as unknown as { handle: NonNullable<ReturnType<Controller['acquire']>> }).handle.pose('sits-up'));
+    await expect.poll(() => poseOf(page)).toBe('sits-up');
+    await page.evaluate(() => (window as unknown as { handle: NonNullable<ReturnType<Controller['acquire']>> }).handle.look(9, 0));
+    const look = await page.locator('[data-cat-root]').evaluate((el) => parseFloat(el.style.getPropertyValue('--cat-look-x')));
+    expect(look).toBeGreaterThan(0);
+    expect(look).toBeLessThanOrEqual(1.3);
+    await page.evaluate(() => (window as unknown as { handle: NonNullable<ReturnType<Controller['acquire']>> }).handle.purr());
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    // Release: on the card of the section it is in now, at rest, and nothing hopped.
+    await page.evaluate(() => (window as unknown as { handle: NonNullable<ReturnType<Controller['acquire']>> }).handle.release());
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-perch', 'azure');
+    await expect.poll(() => poseOf(page)).toBe('sitting');
+    expect((await posesSeen(page)).includes('hop')).toBe(false);
+    // And it can be taken again.
+    expect(await page.evaluate(() => (window as unknown as { ctl: Controller }).ctl.acquire() !== null)).toBe(true);
+  });
+
+  test('a handle that has been released does nothing, and onPet stops when its function is called', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await withController(page);
+    const result = await page.evaluate(() => {
+      const ctl = (window as unknown as { ctl: Controller }).ctl;
+      let pets = 0;
+      const off = ctl.onPet(() => pets++);
+      const handle = ctl.acquire()!;
+      handle.release();
+      handle.purr();
+      handle.pose('sits-up');
+      off();
+      return { pets };
+    });
+    await page.waitForTimeout(300);
+    expect(result.pets).toBe(0);
+    expect(await poseOf(page)).toBe('sitting');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+  });
+
+  test('if the cat cannot find a card, no dead button is left and the controller has no cat', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.addInitScript(() => {
+      new MutationObserver(() => document.querySelectorAll('[data-card]').forEach((e) => e.removeAttribute('data-card'))).observe(document, {
+        childList: true,
+        subtree: true,
+      });
+    });
+    await page.goto('/#nist-browser');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-cat-button]')).toHaveCount(0);
+    expect(await page.locator('[data-cat-root]').getAttribute('data-cat-pose')).toBe('static');
+    await withController(page);
+    expect(await page.evaluate(() => (window as unknown as { ctl: Controller }).ctl.acquire())).toBeNull();
+  });
+
+  test('keyboard focus stays on the button when the cat moves to another card', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).focus();
+    await expect(petButton(page)).toBeFocused();
+    await toSection(page, 'azure');
+    await expect(petButton(page)).toBeFocused();
+    expect(await petButton(page).evaluate((el) => el.closest('[data-section]')?.getAttribute('data-section') ?? el.closest('[data-card]')?.id)).not.toBe('nist-browser');
+  });
+
+  test('a purr ends on a mode change, and its lines pause with a hidden tab', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    await expect.poll(() => catAnimations(page)).toContain('cat-purr');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document
+            .getAnimations()
+            .filter((a) => (a as CSSAnimation).animationName === 'cat-purr')
+            .map((a) => a.playState),
+        ),
+      )
+      .toEqual(['paused']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-purring', '');
+    expect(await poseOf(page)).toBe('static');
+  });
+
+  test('a purr ends when the audio is stopped with it, and the final beat does not curl a purring cat', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await stubAudio(page);
+    await page.addInitScript(() => {
+      const log = (window as unknown as { audioLog: { pauses?: number } }).audioLog;
+      const Fake = (window as unknown as { Audio: { prototype: Record<string, unknown> } }).Audio;
+      log.pauses = 0;
+      Fake.prototype.pause = () => {
+        log.pauses = (log.pauses ?? 0) + 1;
+      };
+    });
+    await recordPoses(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('pf:demo:final-beat')));
+    await page.waitForTimeout(200);
+    expect(await poseOf(page)).toBe('purring');
+    await expect.poll(() => poseOf(page), { timeout: 4000 }).toBe('sitting');
+    expect(await posesSeen(page)).toEqual(['sitting', 'purring', 'sitting']);
+    expect(await page.evaluate(() => (window as unknown as { audioLog: { pauses: number } }).audioLog.pauses)).toBeGreaterThanOrEqual(1);
+  });
+
+  test('petting with the real Audio and the empty placeholder clip raises no error', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    await page.waitForTimeout(500);
+    expect(errors).toEqual([]);
+  });
+
+  test('while held the pupils stay where the holder put them, and a mode that ends still stills the cat', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await withController(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { ctl: Controller; handle: ReturnType<Controller['acquire']> };
+      w.handle = w.ctl.acquire();
+      w.handle!.look(1, 0);
+      w.handle!.look(Number.NaN, 4);
+    });
+    await page.mouse.move(5, 790);
+    await page.waitForTimeout(150);
+    expect(await page.locator('[data-cat-root]').evaluate((el) => el.style.getPropertyValue('--cat-look-x'))).toBe('1.00');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
+    expect(await catAnimations(page)).toEqual([]);
+  });
+
+  test('a throwing pet listener does not stop the others or the purr, and one function added twice is removed once at a time', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await withController(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { ctl: Controller; counted: number };
+      w.counted = 0;
+      w.ctl.onPet(() => {
+        throw new Error('a faulty listener');
+      });
+      const count = () => w.counted++;
+      const off = w.ctl.onPet(count);
+      w.ctl.onPet(count);
+      off();
+    });
+    await petButton(page).click();
+    await expect.poll(() => poseOf(page)).toBe('purring');
+    expect(await page.evaluate(() => (window as unknown as { counted: number }).counted)).toBe(1);
+  });
+
+  test('if the cat gives up after its button is working, the button goes and the controller has no cat', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await expect(page.locator('[data-cat-button]')).toHaveCount(1);
+    await withController(page);
+    await page.evaluate(() => document.querySelectorAll('[data-card]').forEach((e) => e.removeAttribute('data-card')));
+    await jump(page, 99999);
+    await expect(page.locator('[data-cat-button]')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { ctl: Controller }).ctl.acquire())).toBeNull();
+    await expect.poll(() => poseOf(page)).toBe('static');
+  });
+
+  test('released under reduced motion, the cat goes back to the static pose on the current card', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: wide, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-button]')).toHaveCount(1);
+    await withController(page);
+    await page.evaluate(() => {
+      const w = window as unknown as { ctl: Controller; handle: ReturnType<Controller['acquire']> };
+      w.handle = w.ctl.acquire();
+      w.handle!.pose('sits-up');
+    });
+    await expect.poll(() => poseOf(page)).toBe('sits-up');
+    await page.evaluate(() => (window as unknown as { handle: NonNullable<ReturnType<Controller['acquire']>> }).handle.release());
+    await expect.poll(() => poseOf(page)).toBe('static');
+    expect(await page.locator('[data-cat-root]').getAttribute('data-cat-perch')).toBe('nist-browser');
+    await context.close();
   });
 });
