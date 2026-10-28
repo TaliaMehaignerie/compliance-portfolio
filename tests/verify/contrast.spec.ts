@@ -112,22 +112,17 @@ for (const { route } of pages) {
         expect(at(4, 1, 1), `${label}: dawn sample ${JSON.stringify(states[4])}`).toBe(true);
       }
 
-      // The sticky demo's own text (bar, caption, tracker) only exists once the stage is built, so build
-      // it and sample inside its track: on the first beat and on the Hard block beat.
-      if (route === '' && viewport.width === 1280) {
-        await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+      // The demo's own text (bar, caption, tracker) is only in the built stage, so sample it on its first beat
+      // and on the Hard block beat (two steps on).
+      if (route === '') {
         await page.locator('[data-demo-root][data-demo-ready]').waitFor({ timeout: 10_000 });
-        for (const fraction of [0.05, 0.4]) {
-          await page.evaluate((f) => {
-            const root = document.querySelector<HTMLElement>('[data-demo-root]')!;
-            const stage = document.querySelector<HTMLElement>('[data-demo-stage]')!;
-            const line = parseFloat(getComputedStyle(stage).top);
-            const top = root.getBoundingClientRect().top + scrollY - line + f * (root.getBoundingClientRect().height - stage.offsetHeight);
-            scrollTo({ top, behavior: 'instant' });
-          }, fraction);
-          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-          await sampleViewport(`/${route} at ${viewport.width}px, demo track at ${fraction}`);
-        }
+        await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await sampleViewport(`/${route} at ${viewport.width}px, demo on its first beat`);
+        await page.locator('[data-demo-next]').click();
+        await page.locator('[data-demo-next]').click();
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await sampleViewport(`/${route} at ${viewport.width}px, demo on the Hard block beat`);
       }
 
       // Each toggletip, open: its popover and the highlighted term sit over the page.

@@ -2,55 +2,22 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import { demoBeatIds } from '../../src/config/demo-beats.ts';
-import { beatIndex } from '../../src/enhancements/demo/progress.ts';
 import { demoFinalBeatEvent, events } from '../../src/enhancements/events.ts';
+
+// Story 7.1: the demo is an ordinary block the reader steps through (buttons, arrow keys, the wheel over it,
+// a sideways swipe); scrolling the page never changes the beat and passes the demo.
 
 type Beat = { id: string; label: string; caption: string; alt: string };
 const beats: Beat[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'demo-beats.json'), 'utf8'));
+const lastBeat = beats[beats.length - 1]!;
+const wide = { width: 1280, height: 800 };
+const phone = { width: 390, height: 844 };
 
-test.describe('beatIndex', () => {
-  test('splits the travel into equal parts', () => {
-    // 7 beats over 1000: the boundaries fall at about 142.9, 285.7, 428.6, 571.4, 714.3 and 857.1.
-    expect([0, 142, 143, 285, 286, 428, 429, 571, 572, 714, 715, 857, 858, 999].map((s) => beatIndex(s, 1000, 7))).toEqual([
-      0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
-    ]);
-    expect([0, 49, 50, 99].map((s) => beatIndex(s, 100, 2))).toEqual([0, 0, 1, 1]);
-  });
-
-  test('is the first beat before the stage sticks and the last after the track', () => {
-    expect(beatIndex(-500, 1000, 7)).toBe(0);
-    expect(beatIndex(1000, 1000, 7)).toBe(6);
-    expect(beatIndex(5000, 1000, 7)).toBe(6);
-  });
-
-  test('is the first beat when there is no travel or no beats', () => {
-    expect(beatIndex(100, 0, 7)).toBe(0);
-    expect(beatIndex(100, -20, 7)).toBe(0);
-    expect(beatIndex(100, Number.NaN, 7)).toBe(0);
-    expect(beatIndex(100, 1000, 0)).toBe(0);
-  });
-});
-
-const sectionHeight = (page: Page) => page.locator('#nist-browser').evaluate((el) => el.getBoundingClientRect().height);
-
-// Scrolls so the stage has travelled `fraction` of its track.
-async function scrollThrough(page: Page, fraction: number) {
-  await page.evaluate((f) => {
-    const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
-    const stage = document.querySelector<HTMLElement>('[data-demo-stage]')!;
-    const line = parseFloat(getComputedStyle(stage).top);
-    // Full motion makes in-page scrolling smooth; the test wants to land exactly where it says.
-    scrollTo({ top: scrollY + root.top - line + f * (root.height - stage.offsetHeight), behavior: 'instant' });
-  }, fraction);
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-}
-
-async function enhanced(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
-}
+const frames = (page: Page, count = 2) => page.evaluate((n) => new Promise((done) => {
+  let left = n;
+  const tick = () => (--left <= 0 ? done(true) : requestAnimationFrame(tick));
+  requestAnimationFrame(tick);
+}), count);
 
 const resolveColor = (page: Page, css: string) =>
   page.evaluate((c) => {
@@ -62,84 +29,290 @@ const resolveColor = (page: Page, css: string) =>
     return v;
   }, css);
 
-test.describe('enhanced demo', () => {
-  test('is built when the section nears the viewport, with no change to the section height', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
-    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    const before = await sectionHeight(page);
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
-    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
-    expect(Math.abs((await sectionHeight(page)) - before)).toBeLessThanOrEqual(1);
-    await expect(page.locator('[data-demo-stage] [data-demo-title]')).toHaveText('Demo of the live tool · plays as you scroll');
-  });
+// The demo is built at load; this waits for it and puts it in view.
+async function enhanced(page: Page, viewport = wide) {
+  await page.setViewportSize(viewport);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+  await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+  await frames(page);
+}
 
-  test('the static bar and list stay in the page, hidden', async ({ page }) => {
-    await enhanced(page);
-    const hidden = await page.evaluate(() =>
-      ['[data-demo-root] > [data-demo-bar]', '[data-demo-root] > [data-demo-steps]'].map((s) => getComputedStyle(document.querySelector(s)!).visibility),
+const currentIndex = (page: Page) =>
+  page.locator('[data-demo-stage] ol.demo__tracker li').evaluateAll((els) => els.findIndex((el) => el.getAttribute('data-state') === 'current'));
+const currentLabel = (page: Page) => page.locator('[data-demo-stage] [aria-current="step"]').textContent();
+const nextButton = (page: Page) => page.getByRole('button', { name: 'Next step' });
+const previousButton = (page: Page) => page.getByRole('button', { name: 'Previous step' });
+const overStage = (page: Page) => page.locator('[data-demo-stage] .demo__stage-shot').hover();
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+
+// Counts pf:demo:final-beat on the page.
+async function countFinalBeats(page: Page) {
+  await page.evaluate((name) => {
+    (window as unknown as { finalBeats: number }).finalBeats = 0;
+    document.addEventListener(name, () => (window as unknown as { finalBeats: number }).finalBeats++);
+  }, demoFinalBeatEvent);
+  return () => page.evaluate(() => (window as unknown as { finalBeats: number }).finalBeats);
+}
+async function enhancedCounting(page: Page) {
+  await page.setViewportSize(wide);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const count = await countFinalBeats(page);
+  await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+  await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+  return count;
+}
+// To the last beat by the Next button.
+async function toLast(page: Page) {
+  while ((await currentIndex(page)) < beats.length - 1) await nextButton(page).click();
+  await expect.poll(() => currentIndex(page)).toBe(beats.length - 1);
+}
+
+test.describe('the built demo', () => {
+  test('is built at load, whatever the width; the static bar and list are in the page but not displayed', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    expect(await scrollY(page)).toBe(0);
+    await expect(page.locator('[data-demo-stage] [data-demo-title]')).toHaveText('Demo of the live tool · step through it');
+    const shown = await page.evaluate(() =>
+      ['[data-demo-root] > [data-demo-bar]', '[data-demo-root] > [data-demo-steps]'].map((s) => getComputedStyle(document.querySelector(s)!).display),
     );
-    expect(hidden).toEqual(['hidden', 'hidden']);
+    expect(shown).toEqual(['none', 'none']);
     await expect(page.locator('[data-demo-root] > [data-demo-steps] > li')).toHaveCount(7);
   });
 
-  test('scrolling selects the beat, scrolling back reverses it, and the stage does not move while it sticks', async ({ page }) => {
+  test('is an ordinary block: not sticky, between 560px and 800px tall, and the page is far shorter than with the static list', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(wide);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const staticHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+    const stage = await page.locator('[data-demo-stage]').evaluate((el) => ({ position: getComputedStyle(el).position, height: el.getBoundingClientRect().height, touch: getComputedStyle(el).touchAction }));
+    expect(stage.position).toBe('static');
+    expect(stage.height).toBeGreaterThanOrEqual(560);
+    expect(stage.height).toBeLessThanOrEqual(800);
+    // Pinch zoom stays, so the tool's small text can be read on a phone.
+    expect(stage.touch).toBe('pan-y pinch-zoom');
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(staticHeight - 1500);
+    // A short window still gets a stage the screenshot can be read in.
+    await page.setViewportSize({ width: 1280, height: 400 });
+    expect(await page.locator('[data-demo-stage]').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(560);
+  });
+
+  test('shows the first beat, one frame, and the tracker', async ({ page }) => {
     await enhanced(page);
-    const fractions = [0.02, 0.2, 0.4, 0.6, 0.8, 0.98];
-    const read = () =>
-      page.evaluate(() => ({
-        top: document.querySelector('[data-demo-stage]')!.getBoundingClientRect().top,
-        current: document.querySelector('[data-demo-stage] [aria-current="step"]')?.textContent ?? '',
-        caption: document.querySelector('.demo__stage-caption')!.textContent,
-        shown: [...document.querySelectorAll<HTMLImageElement>('[data-demo-stage] .demo__stage-shot img')].map((i) => !i.hidden),
-      }));
-    const expected = (f: number) => beats[beatIndex(f, 1, 7)]!;
-    for (const f of [...fractions, ...[...fractions].reverse()]) {
-      await scrollThrough(page, f);
-      const s = await read();
-      const beat = expected(f);
-      expect(s.current, `at ${f}`).toContain(beat.label);
-      expect(s.caption, `at ${f}`).toBe(beat.caption);
-      expect(s.shown.filter(Boolean), `at ${f}`).toHaveLength(1);
-      expect(s.shown[beats.indexOf(beat)], `at ${f}`).toBe(true);
-      expect(s.top, `at ${f}`).toBeCloseTo(24, 0);
+    expect(await currentIndex(page)).toBe(0);
+    await expect(page.locator('.demo__stage-caption')).toHaveText(beats[0]!.caption);
+    const shown = await page.locator('[data-demo-stage] .demo__stage-shot img').evaluateAll((els) => els.map((i) => !(i as HTMLImageElement).hidden));
+    expect(shown.filter(Boolean)).toHaveLength(1);
+    expect(shown[0]).toBe(true);
+  });
+
+  test('scrolling the page never changes the beat, and the page scrolls past the demo', async ({ page }) => {
+    await enhanced(page);
+    await page.mouse.move(4, 4);
+    const start = await scrollY(page);
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel(0, 200);
+      await page.waitForTimeout(40);
+    }
+    expect(await scrollY(page)).toBeGreaterThan(start + 400);
+    expect(await currentIndex(page)).toBe(0);
+    // And by script, at any scroll position through the demo.
+    for (const f of [0, 0.3, 0.6, 1]) {
+      await page.evaluate((fraction) => {
+        const r = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + r.top - 100 + fraction * r.height, behavior: 'instant' });
+      }, f);
+      await frames(page);
+      expect(await currentIndex(page)).toBe(0);
     }
   });
 
-  test('before the stage sticks it is the first beat and moves with the page', async ({ page }) => {
+  test('the wheel over the stage steps one beat per flick and the page stays still', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 0);
-    await page.evaluate(() => scrollBy({ top: -300, behavior: 'instant' }));
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const s = await page.evaluate(() => ({
-      top: document.querySelector('[data-demo-stage]')!.getBoundingClientRect().top,
-      current: document.querySelector('[data-demo-stage] [aria-current="step"]')?.textContent ?? '',
-    }));
-    expect(s.top).toBeGreaterThan(24 + 200);
-    expect(s.current).toContain(beats[0]!.label);
+    await overStage(page);
+    const y = await scrollY(page);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    // The tail of the same flick: more events a few ms apart do nothing and do not scroll the page.
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(20);
+    }
+    expect(await currentIndex(page)).toBe(1);
+    expect(await scrollY(page)).toBe(y);
+    // A new flick, after the wheel has been quiet.
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => currentIndex(page)).toBe(2);
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    expect(await scrollY(page)).toBe(y);
+    // Small deltas add up to a step.
+    await page.waitForTimeout(300);
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 20);
+    await expect.poll(() => currentIndex(page)).toBe(2);
   });
 
-  test('the stage never covers what follows the demo', async ({ page }) => {
+  test('at the first beat scrolling up, and at the last scrolling down, the page scrolls: the stage is not a trap', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 1);
-    // Keep scrolling past the end of the track: the stage leaves with the demo.
-    for (const extra of [0, 150, 400, 900]) {
-      await page.evaluate((y) => scrollBy({ top: y, behavior: 'instant' }), extra);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      const { stageBottom, noteTop, rootBottom } = await page.evaluate(() => ({
-        stageBottom: document.querySelector('[data-demo-stage]')!.getBoundingClientRect().bottom,
-        noteTop: document.querySelector('#nist-browser details')!.getBoundingClientRect().top,
-        rootBottom: document.querySelector('[data-demo-root]')!.getBoundingClientRect().bottom,
-      }));
-      expect(stageBottom, `after ${extra}px more`).toBeLessThanOrEqual(rootBottom + 1);
-      expect(stageBottom, `after ${extra}px more`).toBeLessThanOrEqual(noteTop + 1);
+    await overStage(page);
+    const top = await scrollY(page);
+    await page.mouse.wheel(0, -200);
+    await expect.poll(() => scrollY(page)).toBeLessThan(top);
+    expect(await currentIndex(page)).toBe(0);
+    await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+    await toLast(page);
+    await overStage(page);
+    const bottom = await scrollY(page);
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(bottom);
+    expect(await currentIndex(page)).toBe(beats.length - 1);
+  });
+
+  test('a flick that steps onto the last beat is swallowed to its end, and Ctrl+wheel is left to zoom', async ({ page }) => {
+    await enhanced(page);
+    for (let i = 0; i < beats.length - 2; i++) await nextButton(page).click();
+    await overStage(page);
+    const y = await scrollY(page);
+    await page.waitForTimeout(300);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => currentIndex(page)).toBe(beats.length - 1);
+    for (let i = 0; i < 5; i++) {
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(20);
     }
+    expect(await scrollY(page)).toBe(y);
+    await page.waitForTimeout(300);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    expect(await currentIndex(page)).toBe(beats.length - 1);
+  });
+
+  test('a line-mode wheel notch (Firefox) and a sideways trackpad swipe step the demo too', async ({ page }) => {
+    await enhanced(page);
+    const wheel = (init: WheelEventInit) =>
+      page.locator('[data-demo-stage] .demo__stage-shot').evaluate((el, i) => el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...i })), init);
+    await wheel({ deltaY: 3, deltaMode: 1 });
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await page.waitForTimeout(300);
+    await wheel({ deltaX: 90, deltaY: 5 });
+    await expect.poll(() => currentIndex(page)).toBe(2);
+    await page.waitForTimeout(300);
+    await wheel({ deltaX: -90, deltaY: 5 });
+    await expect.poll(() => currentIndex(page)).toBe(1);
+  });
+
+  test('a held arrow key steps once, not through every beat', async ({ page }) => {
+    await enhanced(page);
+    await page.locator('[data-demo-stage] .demo__stage-caption').click();
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await page.waitForTimeout(200);
+    expect(await currentIndex(page)).toBe(1);
+  });
+
+  test('a page opened on an anchor below the demo lands on it, though the stage is built while it glides there', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#azure', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await page.waitForTimeout(800);
+    const top = await page.locator('#azure').evaluate((el) => el.getBoundingClientRect().top);
+    expect(top).toBeGreaterThan(-5);
+    expect(top).toBeLessThan(200);
+    expect(await scrollY(page)).toBeGreaterThan(1000);
+    await page.goto('/#contact', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await page.waitForTimeout(800);
+    await expect(page.locator('#contact')).toBeInViewport();
+  });
+
+  test('the stage\'s screenshots stay lazy until the reader steps, then the beats around the one shown are fetched', async ({ page }) => {
+    await enhanced(page);
+    const loading = () => page.locator('[data-demo-stage] .demo__stage-shot img').evaluateAll((els) => els.map((el) => (el as HTMLImageElement).loading));
+    expect(await loading()).toEqual(Array(7).fill('lazy'));
+    await nextButton(page).click();
+    await expect.poll(loading).toEqual(['eager', 'eager', 'eager', 'eager', 'lazy', 'lazy', 'lazy']);
+    await page.locator('[data-demo-stage] a.demo__skip').click();
+    await expect.poll(async () => (await loading())[6]).toBe('eager');
+    expect((await loading())[5]).toBe('eager');
+  });
+
+  test('on a phone the stage is the same height on every beat, whatever the frame\'s shape', async ({ page }) => {
+    await enhanced(page, phone);
+    const heights: number[] = [];
+    for (let i = 0; i < beats.length; i++) {
+      if (i > 0) await nextButton(page).click();
+      heights.push(await page.locator('[data-demo-stage]').evaluate((el) => el.getBoundingClientRect().height));
+    }
+    expect(Math.max(...heights) - Math.min(...heights), JSON.stringify(heights)).toBeLessThanOrEqual(1);
+  });
+
+  test('the buttons step, and at either end the one that cannot go further is aria-disabled, inert and still focusable', async ({ page }) => {
+    await enhanced(page);
+    await expect(previousButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(nextButton(page)).toHaveAttribute('aria-disabled', 'false');
+    // Playwright treats aria-disabled as not clickable; a real reader can click it and nothing happens.
+    await previousButton(page).click({ force: true });
+    expect(await currentIndex(page)).toBe(0);
+    await nextButton(page).click();
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await expect(previousButton(page)).toHaveAttribute('aria-disabled', 'false');
+    await toLast(page);
+    await expect(nextButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await nextButton(page).focus();
+    await nextButton(page).click({ force: true });
+    expect(await currentIndex(page)).toBe(beats.length - 1);
+    await expect(nextButton(page)).toBeFocused();
+    await previousButton(page).click();
+    await expect.poll(() => currentIndex(page)).toBe(beats.length - 2);
+    // Their focus ring, and the names.
+    await previousButton(page).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(previousButton(page)).toBeFocused();
+    await expect(previousButton(page)).toHaveCSS('outline-width', '2px');
+  });
+
+  test('ArrowLeft and ArrowRight step while focus is in the stage, including after a click on it', async ({ page }) => {
+    await enhanced(page);
+    await page.locator('[data-demo-stage] .demo__stage-caption').click();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => currentIndex(page)).toBe(2);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    expect(await currentIndex(page)).toBe(0);
+    // From a button, too; and a modified arrow key is left alone.
+    await nextButton(page).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => currentIndex(page)).toBe(1);
+    await page.keyboard.press('Shift+ArrowRight');
+    expect(await currentIndex(page)).toBe(1);
+    // Outside the stage the arrow keys do nothing to it.
+    await page.locator('#nist-browser h2').click();
+    await page.keyboard.press('ArrowRight');
+    expect(await currentIndex(page)).toBe(1);
   });
 
   test('tracker: labelled list, one current step at weight 600, done and pending marks, coral only on Hard block', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 0.4);
+    await nextButton(page).click();
+    await nextButton(page).click();
+    await expect.poll(() => currentIndex(page)).toBe(2);
     const tracker = page.locator('[data-demo-stage] ol.demo__tracker');
     await expect(tracker).toHaveAttribute('aria-label', 'Demo steps');
     await expect(tracker.locator('li')).toHaveCount(7);
@@ -158,11 +331,13 @@ test.describe('enhanced demo', () => {
     const coral = await resolveColor(page, 'var(--color-status-blocked)');
     expect(items.map((i) => i.label === coral)).toEqual(demoBeatIds.map((id) => id === 'hard-block'));
     await expect(page.locator('.demo__stage-caption')).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('.demo__stage-caption')).toHaveText(beats[2]!.caption);
   });
 
   test('the tracker label of a pending step is muted and a done step is primary', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 0.8);
+    for (let i = 0; i < 4; i++) await nextButton(page).click();
+    await expect.poll(() => currentIndex(page)).toBe(4);
     const colors = await page.locator('[data-demo-tracker-label]').evaluateAll((els) => els.map((el) => getComputedStyle(el.parentElement!).color));
     const primary = await resolveColor(page, 'var(--color-text-primary)');
     const muted = await resolveColor(page, 'var(--color-text-muted)');
@@ -171,89 +346,161 @@ test.describe('enhanced demo', () => {
     expect(colors[6]).toBe(muted);
   });
 
-  test('keyboard order: buttons, Skip demo, AI note', async ({ page }) => {
+  test('keyboard order: the card\'s buttons, Previous, Next, Skip demo, the AI note', async ({ page }) => {
     await enhanced(page);
     await page.locator('#nist-browser a.btn--ghost').focus();
+    await page.keyboard.press('Tab');
+    await expect(previousButton(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(nextButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-demo-stage] a.demo__skip')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
   });
 
-  test('Skip demo still lands on the AI note', async ({ page }) => {
+  test('Skip demo lands on the AI note and leaves the final beat showing', async ({ page }) => {
     await enhanced(page);
     await page.locator('[data-demo-stage] a.demo__skip').click();
     await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
     await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
+    expect(await currentIndex(page)).toBe(beats.length - 1);
+    await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);
   });
 });
 
-test.describe('enhanced demo falls back to the static sequence', () => {
+test.describe('touch and phones', () => {
+  test.use({ hasTouch: true });
+
+  // A swipe by touch events from the browser's own input path, so pointer events and touch-action behave as for a finger.
+  async function swipe(page: Page, from: [number, number], to: [number, number], steps = 6) {
+    const cdp = await page.context().newCDPSession(page);
+    const point = (x: number, y: number) => ({ x, y, id: 1 });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(...from)] });
+    for (let i = 1; i <= steps; i++) {
+      const x = from[0] + ((to[0] - from[0]) * i) / steps;
+      const y = from[1] + ((to[1] - from[1]) * i) / steps;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(x, y)] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+  }
+  const shotCentre = async (page: Page) => {
+    const box = (await page.locator('[data-demo-stage] .demo__stage-shot').boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + Math.min(box.height / 2, 150), width: box.width };
+  };
+
+  for (const [label, viewport] of [['a phone', phone], ['a laptop with a touch screen', wide]] as const) {
+    test(`${label}: a sideways swipe steps the demo (left is next), a vertical one scrolls the page, a mouse drag does nothing`, async ({ page }) => {
+      await enhanced(page, viewport);
+      const { x, y, width } = await shotCentre(page);
+      await swipe(page, [x + width / 4, y], [x - width / 4, y]);
+      await expect.poll(() => currentIndex(page)).toBe(1);
+      await swipe(page, [x + width / 4, y], [x - width / 4, y]);
+      await expect.poll(() => currentIndex(page)).toBe(2);
+      await swipe(page, [x - width / 4, y], [x + width / 4, y]);
+      await expect.poll(() => currentIndex(page)).toBe(1);
+      // Too short, or mostly vertical: nothing.
+      await swipe(page, [x, y], [x - 20, y]);
+      await swipe(page, [x, y + 60], [x - 50, y - 120]);
+      await page.waitForTimeout(200);
+      expect(await currentIndex(page)).toBe(1);
+      // The page itself still scrolls under a vertical swipe.
+      const before = await scrollY(page);
+      await swipe(page, [x, y + 120], [x, y - 120], 10);
+      await expect.poll(() => scrollY(page)).toBeGreaterThan(before);
+      expect(await currentIndex(page)).toBe(1);
+      // A mouse drag is not a swipe.
+      await page.mouse.move(x + 100, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 150, y, { steps: 6 });
+      await page.mouse.up();
+      expect(await currentIndex(page)).toBe(1);
+    });
+  }
+
+  test('at 390px the stage fits the window, is as tall as its content, and the screenshot is as wide as the card allows', async ({ page }) => {
+    await enhanced(page, phone);
+    const fit = await page.evaluate(() => {
+      const stage = document.querySelector('[data-demo-stage]')!.getBoundingClientRect();
+      const image = [...document.querySelectorAll<HTMLImageElement>('[data-demo-stage] .demo__stage-shot img')].find((i) => !i.hidden)!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth, stageRight: stage.right, imageWidth: image.width, stageWidth: stage.width, stageHeight: stage.height };
+    });
+    expect(fit.scroll).toBeLessThanOrEqual(fit.client);
+    expect(fit.stageRight).toBeLessThanOrEqual(fit.client);
+    expect(fit.imageWidth).toBeGreaterThan(fit.stageWidth - 40);
+    expect(fit.stageHeight).toBeLessThan(1400);
+    // Both step buttons are at least 24px each way, and wrap rather than overflow.
+    for (const button of [previousButton(page), nextButton(page)]) {
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      expect(box.x + box.width).toBeLessThanOrEqual(fit.client);
+    }
+  });
+});
+
+test.describe('the demo falls back to the static sequence', () => {
   async function expectStatic(page: Page) {
     await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
     await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
-    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
+    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
     await expect(page.locator('[data-demo-root] [data-demo-title]')).toHaveText('Demo of the live tool · 7 steps');
   }
 
   test('the demo module fails to load', async ({ page }) => {
     await page.route(/\/demo\.[\w-]+\.js$/, (route) => route.abort());
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize(wide);
     await page.goto('/', { waitUntil: 'networkidle' });
     await expectStatic(page);
   });
 
   test('a failure after the stage is built removes the stage and the ready attribute', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
-    // Make the section taller the moment it is marked ready, which trips the height guard after the
-    // stage is in the page. A recorder notes that the attribute was set at all, so a pass is not
-    // just "nothing ever happened".
-    await page.addStyleTag({ content: '[data-demo-ready] { padding-bottom: 40px; }' });
-    await page.evaluate(() => {
-      const root = document.querySelector('[data-demo-root]')!;
+    // The stage is in the page and marked ready when its listeners go on; make the last of them throw. A
+    // recorder (installed first) notes that the attribute was set at all, so a pass is not just "nothing
+    // ever happened".
+    await page.addInitScript(() => {
       (window as unknown as { readySet: number }).readySet = 0;
       new MutationObserver((records) => {
         for (const r of records) if (r.attributeName === 'data-demo-ready' && r.oldValue === null) (window as unknown as { readySet: number }).readySet++;
-      }).observe(root, { attributes: true, attributeOldValue: true });
+      }).observe(document, { attributes: true, attributeOldValue: true, subtree: true, attributeFilter: ['data-demo-ready'] });
+      const add = EventTarget.prototype.addEventListener;
+      EventTarget.prototype.addEventListener = function (this: EventTarget, type: string, ...rest: unknown[]) {
+        if (type === 'pointercancel' && (this as Element).matches?.('[data-demo-stage]')) throw new Error('listener refused');
+        return (add as (...a: unknown[]) => void).call(this, type, ...rest);
+      } as typeof add;
     });
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await page.setViewportSize(wide);
+    await page.goto('/', { waitUntil: 'networkidle' });
     await expect.poll(() => page.evaluate(() => (window as unknown as { readySet: number }).readySet)).toBe(1);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
     await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
-    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
-    // Its scroll handler is gone too: scrolling on does not bring the stage back.
-    await page.evaluate(() => scrollBy({ top: 600, behavior: 'instant' }));
-    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
+    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
   });
 
   test('init fails before anything is added, and the static sequence stays', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
     // The module needs the bar to build the stage; without it init throws right after reading the beats.
-    await page.evaluate(() => document.querySelector('[data-demo-root] > [data-demo-bar]')!.remove());
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(800);
+    await page.addInitScript(() => {
+      new MutationObserver(() => document.querySelector('[data-demo-root] > [data-demo-bar]')?.remove()).observe(document, { childList: true, subtree: true });
+    });
+    await page.setViewportSize(wide);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(500);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
     await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
   });
 
-  test('phone width', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/', { waitUntil: 'networkidle' });
-    await expectStatic(page);
-  });
-
   test.describe('reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
-    test('the static sequence stays', async ({ page }) => {
-      await page.setViewportSize({ width: 1280, height: 800 });
+    test('the static sequence stays, at a laptop and at a phone width', async ({ page }) => {
+      await page.setViewportSize(wide);
       await page.goto('/', { waitUntil: 'networkidle' });
+      await expectStatic(page);
+      await page.setViewportSize(phone);
       await expectStatic(page);
     });
   });
@@ -261,7 +508,7 @@ test.describe('enhanced demo falls back to the static sequence', () => {
   test.describe('JS off', () => {
     test.use({ javaScriptEnabled: false });
     test('the static sequence stays', async ({ page }) => {
-      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.setViewportSize(wide);
       await page.goto('/');
       await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
       await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
@@ -269,119 +516,71 @@ test.describe('enhanced demo falls back to the static sequence', () => {
   });
 });
 
-// Counts pf:demo:final-beat on the page.
-async function countFinalBeats(page: Page) {
-  await page.evaluate((name) => {
-    (window as unknown as { finalBeats: number }).finalBeats = 0;
-    document.addEventListener(name, () => (window as unknown as { finalBeats: number }).finalBeats++);
-  }, demoFinalBeatEvent);
-  return () => page.evaluate(() => (window as unknown as { finalBeats: number }).finalBeats);
-}
-
-// Like `enhanced`, with the counter installed before the demo is built.
-async function enhancedCounting(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/', { waitUntil: 'networkidle' });
-  const count = await countFinalBeats(page);
-  await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
-  await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
-  return count;
-}
-
-const currentLabel = (page: Page) => page.locator('[data-demo-stage] [aria-current="step"]').textContent();
-const lastBeat = beats[beats.length - 1]!;
-
-test.describe('final-beat event', () => {
+test.describe('the final-beat event', () => {
   test('is registered as a moment event', () => {
     expect(events[demoFinalBeatEvent]).toEqual({ kind: 'moment', emitter: 'NIST demo' });
   });
 
-  test('fires once each time the last beat is entered by scrolling, and nothing breaks without a listener', async ({ page }) => {
+  test('is sent once after 600ms on the last beat, however it was reached, and nothing breaks without a listener', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     const count = await enhancedCounting(page);
-    for (const f of [0.02, 0.5, 0.8]) await scrollThrough(page, f);
     expect(await count()).toBe(0);
-    await scrollThrough(page, 0.98);
+    for (let i = 0; i < beats.length - 2; i++) await nextButton(page).click();
+    await page.waitForTimeout(800);
+    expect(await count(), 'not before the last beat').toBe(0);
+    await nextButton(page).click();
+    await page.waitForTimeout(300);
+    expect(await count(), 'still dwelling').toBe(0);
     await expect.poll(count).toBe(1);
-    await scrollThrough(page, 0.995); // still the last beat: no second event
-    await page.waitForTimeout(150);
-    expect(await count()).toBe(1);
-    await scrollThrough(page, 0.5);
-    await scrollThrough(page, 0.98);
+    await page.waitForTimeout(900);
+    expect(await count(), 'once per stay').toBe(1);
+    // Away and back again, by the keys: a second stay is a second event.
+    await page.locator('[data-demo-stage] .demo__stage-caption').click();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
     await expect.poll(count).toBe(2);
     expect(errors).toEqual([]);
   });
 
-  test('is sent only once the reader has stayed on the last beat for 600ms, not for a quick pass', async ({ page }) => {
+  test('is not sent for a quick pass, when the demo is skipped, or when the mode ends within the 600ms', async ({ page }) => {
     const count = await enhancedCounting(page);
-    await scrollThrough(page, 0.98);
-    await scrollThrough(page, 0.5); // gone again at once
+    for (let i = 0; i < beats.length - 1; i++) await nextButton(page).click();
+    await previousButton(page).click(); // gone again at once
     await page.waitForTimeout(900);
-    expect(await count()).toBe(0);
-    const entered = Date.now();
-    await scrollThrough(page, 0.98);
-    await page.waitForTimeout(300);
-    expect(await count(), 'still dwelling').toBe(0);
-    await expect.poll(count).toBe(1);
-    expect(Date.now() - entered).toBeGreaterThan(550);
-    await page.waitForTimeout(900);
-    expect(await count(), 'once per stay').toBe(1);
-  });
-
-  test('is not sent when the reader passes the demo and stays below it, or skips it, or leaves the mode, within the 600ms', async ({ page }) => {
-    const count = await enhancedCounting(page);
-    // Scrolls on past the end of the track and stays there: the last beat by the arithmetic, but not in the demo.
-    await scrollThrough(page, 0.98);
-    await page.evaluate(() => {
-      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
-      scrollTo({ top: scrollY + root.bottom + 50, behavior: 'instant' });
-    });
-    await page.waitForTimeout(1000);
-    expect(await count(), 'passed the demo').toBe(0);
-    // Skip within the dwell.
-    await scrollThrough(page, 0.5);
-    await scrollThrough(page, 0.98);
+    expect(await count(), 'quick pass').toBe(0);
+    await nextButton(page).click();
     await page.locator('[data-demo-stage] [data-demo-skip]').click();
     await page.waitForTimeout(1200);
     expect(await count(), 'skipped').toBe(0);
-    // Mode ends within the dwell.
-    await scrollThrough(page, 0.5);
-    await scrollThrough(page, 0.98);
+    await previousButton(page).click();
+    await nextButton(page).click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(1000);
     expect(await count(), 'mode ended').toBe(0);
   });
 
-  test('a page with no listener scrolls to the end without error', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(String(e)));
-    await enhanced(page);
-    await scrollThrough(page, 0.98);
-    await expect.poll(() => currentLabel(page)).toContain(lastBeat.label);
-    expect(errors).toEqual([]);
+  test('is not sent when the reader steps to the last beat and scrolls away within the 600ms', async ({ page }) => {
+    const count = await enhancedCounting(page);
+    for (let i = 0; i < beats.length - 1; i++) await nextButton(page).click();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(1000);
+    expect(await count()).toBe(0);
   });
 
-  test('is not sent when the demo is built with the reader already past the end', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
-    const count = await countFinalBeats(page);
-    await page.evaluate(() => {
-      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
-      scrollTo({ top: scrollY + root.bottom - 100, behavior: 'instant' });
-    });
-    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
-    await expect.poll(() => currentLabel(page)).toContain(lastBeat.label);
-    await page.waitForTimeout(200);
+  test('is not sent when the demo is built', async ({ page }) => {
+    const count = await enhancedCounting(page);
+    await page.waitForTimeout(900);
     expect(await count()).toBe(0);
   });
 });
 
 test.describe('skip demo', () => {
   for (const how of ['click', 'Enter'] as const) {
-    test(`${how}: lands on the AI note, shows the final beat without the event, then scroll takes over again`, async ({ page }) => {
+    test(`${how}: lands on the AI note, shows the final beat without the event, and the stage still steps`, async ({ page }) => {
       const count = await enhancedCounting(page);
-      await scrollThrough(page, 0.3);
+      await nextButton(page).click();
+      await nextButton(page).click();
       await expect.poll(() => currentLabel(page)).toContain(beats[2]!.label);
       const skip = page.locator('[data-demo-stage] a.demo__skip');
       if (how === 'click') await skip.click();
@@ -389,94 +588,98 @@ test.describe('skip demo', () => {
         await skip.focus();
         await page.keyboard.press('Enter');
       }
-      // Shown at once, before the smooth scroll has finished.
       const states = await page.locator('[data-demo-stage] ol.demo__tracker li').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
       expect(states).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'current']);
       await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
       await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
-      await page.waitForTimeout(500);
-      expect(await currentLabel(page)).toContain(lastBeat.label);
       await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);
+      await page.waitForTimeout(900);
       expect(await count()).toBe(0);
-
-      // Back into the track once the hold has ended: scroll selects the beat again.
-      await scrollThrough(page, 0.2);
-      await expect.poll(() => currentLabel(page)).toContain(beats[1]!.label);
-      expect(await count()).toBe(0);
+      // Back to the demo: it is where Skip left it and the buttons work.
+      await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+      await previousButton(page).click();
+      await expect.poll(() => currentIndex(page)).toBe(beats.length - 2);
     });
   }
+
+  test('the caption region is off while Skip demo moves focus, and polite again afterwards', async ({ page }) => {
+    await enhanced(page);
+    await nextButton(page).click();
+    const caption = page.locator('.demo__stage-caption');
+    await expect(caption).toHaveAttribute('aria-live', 'polite');
+    await page.locator('[data-demo-stage] a.demo__skip').click();
+    await expect(caption).toHaveAttribute('aria-live', 'off');
+    await expect(caption).toHaveAttribute('aria-live', 'polite');
+    await expect(caption).toHaveText(lastBeat.caption);
+  });
 });
 
-test.describe('mode changes', () => {
+test.describe('mode changes and the reader\'s place', () => {
+  // How far below the window's top an element is; a reader's place is kept when this does not change.
+  const noteTop = (page: Page) => page.locator('#nist-browser details').evaluate((el) => el.getBoundingClientRect().top);
   const stepTop = (page: Page, id: string) =>
     page.locator(`[data-demo-root] [data-demo-steps] > [data-demo-beat="${id}"]`).evaluate((el) => el.getBoundingClientRect().top);
 
-  test('reduced motion reverts to the static sequence on the same beat, and full motion builds it again', async ({ page }) => {
+  test('reduced motion reverts to the static sequence with the reader on the same beat, and full motion builds it again', async ({ page }) => {
     const count = await enhancedCounting(page);
-    await scrollThrough(page, 0.6);
-    const beat = beats[beatIndex(0.6, 1, 7)]!;
-    await expect.poll(() => currentLabel(page)).toContain(beat.label);
-    const before = await sectionHeight(page);
-
+    for (let i = 0; i < 3; i++) await nextButton(page).click();
+    await expect.poll(() => currentLabel(page)).toContain(beats[3]!.label);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).visibility)).toBe('visible');
-    expect(Math.abs((await sectionHeight(page)) - before)).toBeLessThanOrEqual(1);
-    expect(Math.abs((await stepTop(page, beat.id)) - 24)).toBeLessThanOrEqual(2);
-
+    expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
+    // The reader was inside the demo: the step for their beat is where the stage's top was.
+    expect(Math.abs((await stepTop(page, beats[3]!.id)) - 24)).toBeLessThanOrEqual(40);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
     await expect(page.locator('[data-demo-stage]')).toHaveCount(1);
-    expect(Math.abs((await sectionHeight(page)) - before)).toBeLessThanOrEqual(1);
     expect(await count()).toBe(0);
   });
 
-  test('a phone width reverts the demo, and a wide one builds it again', async ({ page }) => {
+  test('a width change does not revert or rebuild the demo', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 0.4);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
-    await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await nextButton(page).click();
+    await page.setViewportSize(phone);
+    await frames(page);
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    expect(await currentIndex(page)).toBe(1);
+    await page.setViewportSize(wide);
+    await frames(page);
+    expect(await currentIndex(page)).toBe(1);
   });
 
-  test('a reader outside the track is not moved by a revert', async ({ page }) => {
+  test('a reader below the demo keeps their place when the stage reverts and when it comes back', async ({ page }) => {
     await enhanced(page);
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.locator('#nist-browser details').scrollIntoViewIfNeeded();
+    await frames(page);
+    const before = await noteTop(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
-    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await frames(page);
+    expect(Math.abs((await noteTop(page)) - before)).toBeLessThanOrEqual(2);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
+    await frames(page);
+    expect(Math.abs((await noteTop(page)) - before)).toBeLessThanOrEqual(2);
   });
 
-  test('a flip before the demo is built builds nothing until the mode allows it', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+  test('a reader above the demo is not moved by a revert', async ({ page }) => {
+    await enhanced(page);
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
+    expect(await scrollY(page)).toBe(0);
+  });
+
+  test('a page loaded under reduced motion builds nothing until the mode allows it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize(wide);
+    await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
-  });
-});
-
-test.describe('mode changes: edges', () => {
-  test('a reader below the track is not moved by a revert', async ({ page }) => {
-    await enhanced(page);
-    await page.evaluate(() => {
-      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
-      scrollTo({ top: scrollY + root.bottom - 100, behavior: 'instant' });
-    });
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    const before = await page.evaluate(() => scrollY);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
-    expect(await page.evaluate(() => scrollY)).toBe(before);
   });
 
   test('a flip while the demo module is still loading builds nothing', async ({ page }) => {
@@ -487,10 +690,9 @@ test.describe('mode changes: edges', () => {
       await gate;
       await route.continue();
     });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.setViewportSize(wide);
     const requested = page.waitForRequest(chunk);
-    await page.locator('[data-demo-root]').scrollIntoViewIfNeeded();
+    await page.goto('/', { waitUntil: 'commit' });
     await requested;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
@@ -504,23 +706,9 @@ test.describe('mode changes: edges', () => {
 
   test('keyboard focus on the stage Skip demo link moves to the static one on a revert', async ({ page }) => {
     await enhanced(page);
-    await scrollThrough(page, 0.5);
     await page.locator('[data-demo-stage] a.demo__skip').focus();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
     await expect(page.locator('[data-demo-root] > [data-demo-bar] a.demo__skip')).toBeFocused();
-  });
-});
-
-test.describe('skip demo: live caption', () => {
-  test('the caption region is off while the final beat is held and polite again afterwards', async ({ page }) => {
-    await enhanced(page);
-    await scrollThrough(page, 0.3);
-    const caption = page.locator('.demo__stage-caption');
-    await expect(caption).toHaveAttribute('aria-live', 'polite');
-    await page.locator('[data-demo-stage] a.demo__skip').click();
-    await expect(caption).toHaveAttribute('aria-live', 'off');
-    await expect(caption).toHaveAttribute('aria-live', 'polite');
-    await expect(caption).toHaveText(lastBeat.caption);
   });
 });

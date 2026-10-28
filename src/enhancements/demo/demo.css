@@ -1,39 +1,72 @@
-/* The enhanced NIST demo. Everything here keys on [data-demo-ready], which demo.ts sets only after
-   the stage is built, so with JS off, under reduced motion, on a phone, or if the module fails,
-   the static sequence from DemoSequence.astro is all there is. No transitions or animations. */
+/* The enhanced NIST demo. Everything here keys on [data-demo-ready], which demo.ts sets only after the
+   stage is built, so with JS off, under reduced motion, or if the module fails, the static sequence from
+   DemoSequence.astro is all there is. No transitions or animations. */
 
-/* The static bar and list stay in the page, unseen, so the section keeps its height and acts as
-   the scroll track. The border turns transparent rather than going, for the same reason. */
+/* The static bar and list stay in the page, not displayed; the stage is an ordinary block in the flow, so the
+   page scrolls past it like anything else. The section's own frame is the stage's. */
 .demo[data-demo-root][data-demo-ready] {
-  --demo-stage-height: min(calc(100dvh - 48px), 800px);
   background: none;
   border-color: transparent;
 }
 
 .demo[data-demo-root][data-demo-ready] > [data-demo-bar],
 .demo[data-demo-root][data-demo-ready] > [data-demo-steps] {
-  visibility: hidden;
+  display: none;
 }
 
-/* The stage takes its own height in the flow, and the hidden list is pulled up by the same amount,
-   so the section is exactly as tall as before. (A negative margin on the stage would shrink its
-   margin box, and a sticky box is kept inside its parent by its margin box, so it would overshoot
-   the end of the demo and cover what follows.) */
-.demo[data-demo-root][data-demo-ready] > [data-demo-steps] {
-  margin-top: calc(-1 * var(--demo-stage-height));
-}
-
-/* The frame. */
+/* The frame. At least 560px tall, so a short window gets a stage the screenshot can be read in (the page
+   scrolls past it, so it may be taller than the window); on a phone it is as tall as its content. A swipe
+   sideways steps the demo, so vertical panning (and pinch zoom, to read the tool's small text) is left to the browser. */
 [data-demo-ready] > [data-demo-stage] {
-  position: sticky;
-  top: var(--space-5);
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto auto;
-  height: var(--demo-stage-height);
+  height: clamp(560px, calc(100dvh - 48px), 800px);
   background: var(--color-surface-sunken);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
+  touch-action: pan-y pinch-zoom;
+}
+
+[data-demo-ready] > [data-demo-stage]:focus {
+  outline: none;
+}
+
+[data-demo-ready] > [data-demo-stage]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.demo__nav {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* The two step buttons: small ghost buttons, with the focus ring of every control. At either end the one that
+   cannot go further is muted and does nothing (aria-disabled), but stays in the tab order. */
+.demo__nav-button {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--type-body-sm-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.demo__nav-button:hover {
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-hover);
+}
+
+.demo__nav-button[aria-disabled='true'] {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+  cursor: default;
 }
 
 .demo__stage-shot {
@@ -102,4 +135,21 @@
 /* Coral marks the hard block here and in the static step label, and nowhere else (UX-DR13). */
 .demo__tracker-item .demo__tracker-label--blocked {
   color: var(--color-status-blocked);
+}
+
+/* A phone: the stage is as tall as its content, and the screenshot takes the width it has. */
+@media (max-width: 560px) {
+  [data-demo-ready] > [data-demo-stage] {
+    height: auto;
+  }
+
+  .demo__stage-shot img {
+    max-height: none;
+  }
+
+  /* The tallest frame's shape, so the stage does not change height from one beat to the next. */
+  .demo__stage-shot {
+    aspect-ratio: calc(1 / var(--demo-shot-ratio, 1));
+    box-sizing: content-box;
+  }
 }

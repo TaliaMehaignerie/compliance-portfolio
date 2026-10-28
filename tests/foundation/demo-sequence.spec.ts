@@ -89,7 +89,7 @@ const colorOf = (page: Page, css: string) =>
     return v;
   }, css);
 
-// The static sequence is the baseline; reduced motion keeps the sticky enhancement (Story 2.3) from replacing it.
+// The static sequence is the baseline; reduced motion keeps the stepping stage (Stories 2.3 and 7.1) from replacing it.
 test.describe('static demo sequence', () => {
   test.use({ reducedMotion: 'reduce' });
 

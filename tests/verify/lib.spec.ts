@@ -212,7 +212,7 @@ test.describe('low contrast', () => {
   });
 });
 
-test.describe('sticky demo', () => {
+test.describe('sticky pieces (the pinned cat)', () => {
   const clean: AncestorStyle = { label: '<main>', transform: 'none', filter: 'none', willChange: 'auto', contain: 'none', overflowX: 'visible', overflowY: 'visible' };
 
   test('a clean chain, or one that only clips, passes', () => {

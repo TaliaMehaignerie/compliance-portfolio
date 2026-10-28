@@ -141,8 +141,8 @@ test.describe('scenery layer', () => {
     expect(((await root.textContent()) ?? '').trim()).toBe('');
     await expect(root.locator('a, button, input, select, textarea, [tabindex]')).toHaveCount(0);
     const withLayer = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, page: document.querySelector('.page')!.getBoundingClientRect().toJSON() }));
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(page.locator('html')).not.toHaveAttribute('data-scenery-ready', /.*/);
+    // Taking the layer away is all that changes (reduced motion would also revert the demo, whose height differs).
+    await page.addStyleTag({ content: '[data-scenery-root] { display: none !important; }' });
     const without = await page.evaluate(() => ({ height: document.documentElement.scrollHeight, page: document.querySelector('.page')!.getBoundingClientRect().toJSON() }));
     expect(without).toEqual(withLayer);
   });
@@ -688,8 +688,8 @@ test.describe('scenery layer: dawn light', () => {
     expect(await rims(page)).toEqual([0, 0, 0]);
     expect(await warmth(page)).toEqual([0, 0, 0, 0, 0, 0]);
     await scrollToProgress(page, 0.5);
-    expect(await rims(page)).toEqual([0, 0, 0]);
-    expect(await warmth(page)).toEqual([0, 0, 0, 0, 0, 0]);
+    // Halfway is not exactly halfway when the page's height is not a whole number of pixels: near zero.
+    for (const o of [...(await rims(page)), ...(await warmth(page))]) expect(o).toBeCloseTo(0, 3);
     await scrollToProgress(page, 0.75);
     for (const o of await rims(page)) expect(o).toBeCloseTo(0.04, 2);
     for (const o of await warmth(page)) expect(o).toBeCloseTo(0.025, 2);
