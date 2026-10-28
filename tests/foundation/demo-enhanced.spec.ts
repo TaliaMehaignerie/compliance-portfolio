@@ -313,6 +313,46 @@ test.describe('final-beat event', () => {
     expect(errors).toEqual([]);
   });
 
+  test('is sent only once the reader has stayed on the last beat for 600ms, not for a quick pass', async ({ page }) => {
+    const count = await enhancedCounting(page);
+    await scrollThrough(page, 0.98);
+    await scrollThrough(page, 0.5); // gone again at once
+    await page.waitForTimeout(900);
+    expect(await count()).toBe(0);
+    const entered = Date.now();
+    await scrollThrough(page, 0.98);
+    await page.waitForTimeout(300);
+    expect(await count(), 'still dwelling').toBe(0);
+    await expect.poll(count).toBe(1);
+    expect(Date.now() - entered).toBeGreaterThan(550);
+    await page.waitForTimeout(900);
+    expect(await count(), 'once per stay').toBe(1);
+  });
+
+  test('is not sent when the reader passes the demo and stays below it, or skips it, or leaves the mode, within the 600ms', async ({ page }) => {
+    const count = await enhancedCounting(page);
+    // Scrolls on past the end of the track and stays there: the last beat by the arithmetic, but not in the demo.
+    await scrollThrough(page, 0.98);
+    await page.evaluate(() => {
+      const root = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
+      scrollTo({ top: scrollY + root.bottom + 50, behavior: 'instant' });
+    });
+    await page.waitForTimeout(1000);
+    expect(await count(), 'passed the demo').toBe(0);
+    // Skip within the dwell.
+    await scrollThrough(page, 0.5);
+    await scrollThrough(page, 0.98);
+    await page.locator('[data-demo-stage] [data-demo-skip]').click();
+    await page.waitForTimeout(1200);
+    expect(await count(), 'skipped').toBe(0);
+    // Mode ends within the dwell.
+    await scrollThrough(page, 0.5);
+    await scrollThrough(page, 0.98);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(1000);
+    expect(await count(), 'mode ended').toBe(0);
+  });
+
   test('a page with no listener scrolls to the end without error', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));

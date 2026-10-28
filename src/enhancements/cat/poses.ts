@@ -43,6 +43,7 @@ const art = {
     `,
   sitting: `
       <g fill="var(--color-cat-body)" stroke="var(--color-cat-body)" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" filter="url(#cat-grain)">
+      <g data-cat-tail>
       <circle cx="73.05" cy="92" r="5"/><circle cx="73.74" cy="91.93" r="5.07"/><circle cx="74.42" cy="91.87" r="5.13"/><circle cx="75.1" cy="91.8" r="5.2"/><circle cx="75.76" cy="91.74" r="5.26"/><circle cx="76.42" cy="91.67" r="5.33"/><circle cx="77.07" cy="91.6" r="5.4"/><circle cx="77.72" cy="91.54" r="5.46"/>
       <circle cx="78.35" cy="91.47" r="5.53"/><circle cx="78.98" cy="91.4" r="5.6"/><circle cx="79.6" cy="91.34" r="5.66"/><circle cx="80.21" cy="91.27" r="5.73"/><circle cx="80.82" cy="91.21" r="5.79"/><circle cx="81.41" cy="91.14" r="5.86"/><circle cx="82" cy="91.07" r="5.93"/><circle cx="82.58" cy="91.01" r="5.99"/>
       <circle cx="83.16" cy="90.94" r="6.06"/><circle cx="83.72" cy="90.88" r="6.12"/><circle cx="84.28" cy="90.81" r="6.19"/><circle cx="84.82" cy="90.74" r="6.26"/><circle cx="85.36" cy="90.68" r="6.32"/><circle cx="85.89" cy="90.61" r="6.39"/><circle cx="86.41" cy="90.54" r="6.46"/><circle cx="86.93" cy="90.48" r="6.52"/>
@@ -55,6 +56,7 @@ const art = {
       <circle cx="100.3" cy="77.47" r="9.4"/><circle cx="100.31" cy="77.02" r="9.4"/><circle cx="100.3" cy="76.56" r="9.4"/><circle cx="100.29" cy="76.09" r="9.4"/><circle cx="100.26" cy="75.62" r="9.4"/><circle cx="100.22" cy="75.15" r="9.4"/><circle cx="100.17" cy="74.67" r="9.4"/><circle cx="100.1" cy="74.19" r="9.4"/>
       <circle cx="100.03" cy="73.71" r="9.4"/><circle cx="99.94" cy="73.22" r="9.4"/><circle cx="99.84" cy="72.72" r="9.4"/><circle cx="99.73" cy="72.23" r="9.4"/><circle cx="99.6" cy="71.73" r="9.37"/><circle cx="99.47" cy="71.22" r="9.28"/><circle cx="99.32" cy="70.71" r="9.2"/><circle cx="99.16" cy="70.2" r="9.12"/>
       <circle cx="98.98" cy="69.69" r="9.04"/><circle cx="98.8" cy="69.17" r="8.95"/><circle cx="98.6" cy="68.65" r="8.87"/><circle cx="98.39" cy="68.13" r="8.79"/><circle cx="98.16" cy="67.6" r="8.71"/><circle cx="97.92" cy="67.07" r="8.62"/><circle cx="97.67" cy="66.54" r="8.54"/><circle cx="97.41" cy="66" r="8.46"/>
+      </g>
       <path d="M43.82 97 C29.69 92 28.72 67 42.6 60 C52.35 53 69.4 55 76.71 70 C84.74 84 85.72 94 73.54 97 Z"/>
       <ellipse cx="45.77" cy="93.8" rx="6.68" ry="3.6"/>
       <ellipse cx="58.44" cy="93.8" rx="6.68" ry="3.6"/>
@@ -65,12 +67,18 @@ const art = {
       </g>
       </g>
       <g transform="rotate(-10 51.62 63.5)">
+      <g data-cat-eyes>
       <circle cx="41.94" cy="48.2" r="4.8" fill="var(--color-cat-iris)"/>
+      <g data-cat-look>
       <circle cx="41.46" cy="47.91" r="3.26" fill="var(--color-cat-pupil)"/>
       <circle cx="40.09" cy="46.41" r="1.44" fill="var(--color-cat-catch-light)"/>
+      </g>
       <circle cx="59.29" cy="48.2" r="4.8" fill="var(--color-cat-iris)"/>
+      <g data-cat-look>
       <circle cx="58.81" cy="47.91" r="3.26" fill="var(--color-cat-pupil)"/>
       <circle cx="57.44" cy="46.41" r="1.44" fill="var(--color-cat-catch-light)"/>
+      </g>
+      </g>
       </g>
     `,
   stretch: `
@@ -297,3 +305,14 @@ export const shadows: Record<PoseName, { cx: number; rx: number; opacity: number
   'sits-up': { cx: 60.0, rx: 40.0, opacity: 1.0 },
   static: { cx: 60.0, rx: 40.0, opacity: 1.0 },
 };
+
+// The pale moth for the pounce beat (Story 4.3): two wings and a body in a 16 x 12 box, at 55% opacity.
+// It is not part of any pose; the motion code adds it to the page for the beat and takes it away.
+export const mothViewBox = '0 0 16 12';
+export const mothArt = `
+      <g fill="var(--color-moth)" fill-opacity=".55">
+      <ellipse data-cat-moth-wing cx="4.6" cy="5" rx="4.2" ry="3.1" transform="rotate(-18 4.6 5)"/>
+      <ellipse data-cat-moth-wing cx="11.4" cy="5" rx="4.2" ry="3.1" transform="rotate(18 11.4 5)"/>
+      <ellipse cx="8" cy="6.4" rx="0.9" ry="3.4"/>
+      </g>
+    `;

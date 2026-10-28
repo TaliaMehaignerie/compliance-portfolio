@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cat } from '../../src/config/flags.ts';
 import { catPin } from '../../src/config/breakpoints.ts';
-import { collectBlockers, overlaps } from '../verify/lib/overlap.ts';
+import { collectBlockers, overlapProblems, overlaps } from '../verify/lib/overlap.ts';
+import { pickSection, referenceLine } from '../../src/enhancements/core/section-line.ts';
 import { poseNames, poses, shadows, viewBox } from '../../src/enhancements/cat/poses.ts';
 
 // Story 4.1: the cat's artwork and its static presence. The artwork tests read poses.ts directly and run
@@ -88,6 +89,8 @@ test.describe('the artwork', () => {
 
 test.describe('the static cat on the pages', () => {
   test.skip(!cat, 'the cat flag is off: there is no cat to test');
+  // Under full motion the cat loafs and hops (Story 4.3); the static pose is what reduced motion shows.
+  test.use({ reducedMotion: 'reduce' });
 
   const wide = { width: 1280, height: 800 };
   const narrow = { width: 900, height: 800 };
@@ -277,6 +280,8 @@ test.describe('the static cat on the pages', () => {
 // Story 4.2: the cat follows the section the reader is in.
 test.describe('the cat follows the story', () => {
   test.skip(!cat, 'the cat flag is off: there is no cat to test');
+  // Placement is the same in every mode; reduced motion keeps the cat still so each position can be read.
+  test.use({ reducedMotion: 'reduce' });
 
   const wide = { width: 1280, height: 800 };
   const narrow = { width: 900, height: 800 };
@@ -513,5 +518,449 @@ test.describe('the cat follows the story', () => {
     await expect(root).toHaveAttribute('aria-hidden', 'true');
     await expect(root).toHaveAttribute('data-cat-pose', 'static');
     await expect(root.locator('button, a, [tabindex], [role], input')).toHaveCount(0);
+  });
+});
+
+// Story 4.3: transitions and idle life, under full motion above phone width.
+test.describe('the cat moves between cards and lives on them', () => {
+  test.skip(!cat, 'the cat flag is off: there is no cat to test');
+
+  const wide = { width: 1280, height: 800 };
+  const poseOf = (page: Page) => page.locator('[data-cat-root]').getAttribute('data-cat-pose');
+  // The cat has been told about the section (the hash hold and the animation frame make that a moment later).
+  const arrived = (page: Page, id: string) => expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-perch', id);
+  const settled = (page: Page) => expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-moving', '', { timeout: 6000 });
+  const jump = async (page: Page, y: number) => {
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
+  // Scrolls to the first position where the section observer names this section (same arithmetic as the page).
+  const toSection = async (page: Page, id: string) => {
+    const layout = await page.evaluate(() => {
+      const sections = [...document.querySelectorAll('[data-section]')];
+      return {
+        ids: sections.map((s) => s.getAttribute('data-section')),
+        tops: sections.map((s) => s.getBoundingClientRect().top + scrollY),
+        viewport: document.documentElement.clientHeight,
+        max: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      };
+    });
+    const index = layout.ids.indexOf(id);
+    let target = -1;
+    for (let y = 0; y <= layout.max && target < 0; y += 5) {
+      const line = referenceLine(layout.viewport, layout.max - y, y);
+      if (pickSection(layout.tops.map((t) => t - y), line) === index) target = y;
+    }
+    expect(target, `a scroll position for ${id}`).toBeGreaterThanOrEqual(0);
+    await jump(page, target);
+    await arrived(page, id);
+  };
+  // Records every pose the cat shows, from before the page's scripts run.
+  const recordPoses = (page: Page) =>
+    page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { poses: string[] }).poses = seen;
+      new MutationObserver((records) => {
+        for (const r of records) {
+          const value = (r.target as Element).getAttribute(r.attributeName!);
+          if (r.attributeName === 'data-cat-pose' && value && seen.at(-1) !== value) seen.push(value);
+        }
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-cat-pose'] });
+    });
+  const posesSeen = (page: Page) => page.evaluate(() => (window as unknown as { poses: string[] }).poses);
+  const catAnimations = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-cat-root]'))
+        .map((a) => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''),
+    );
+
+  type Frame = { left: number; top: number; right: number; bottom: number; pose: string; flying: boolean; shadow: number };
+  // Every animation frame for `ms`: the painted cat's box and pose, whether it is in the air, and its shadow's opacity.
+  const flightFrames = (page: Page, ms: number) =>
+    page.evaluate(
+      (duration) =>
+        new Promise<Frame[]>((done) => {
+          const out: Frame[] = [];
+          const root = document.querySelector<HTMLElement>('[data-cat-root]')!;
+          const shadow = root.querySelector('[data-cat-shadow]')!;
+          const begin = performance.now();
+          const step = () => {
+            const r = root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect();
+            out.push({
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              pose: root.dataset.catPose!,
+              flying: root.hasAttribute('data-cat-flying'),
+              shadow: Number(getComputedStyle(shadow).opacity),
+            });
+            if (performance.now() - begin < duration) requestAnimationFrame(step);
+            else done(out);
+          };
+          step();
+        }),
+      ms,
+    );
+  // No frame of a flight has the cat over text, a control or an avoided region (the page does not scroll meanwhile).
+  const expectClear = async (page: Page, frames: Frame[]) => {
+    const blockers = await collectBlockers(page);
+    for (const f of frames) expect(overlapProblems(f, blockers), `frame in pose ${f.pose}`).toEqual([]);
+  };
+
+  test('Landing starts loafed and breathing, and nothing is playing', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('loaf');
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-moving', '');
+    await expect.poll(() => catAnimations(page)).toEqual(['cat-breathe']);
+  });
+
+  test('summary to Assess: it wakes, stretches, hops onto the card and sits, and the hop covers no text', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    const frames = await flightFrames(page, 2200);
+    await expectClear(page, frames);
+    // In the air there is no contact shadow, and the cat is marked as flying.
+    expect(frames.some((f) => f.flying && f.shadow < 0.1), 'a frame in the air with no shadow').toBe(true);
+    expect(frames.at(-1)!.flying).toBe(false);
+    expect(await posesSeen(page)).toEqual(['loaf', 'stretch', 'hop', 'sitting']);
+    expect(await page.locator('[data-cat-root]').evaluate((el) => el.parentElement!.matches('[data-section="gap-analysis"] .scope'))).toBe(true);
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-flying', '');
+    // Its shadow is back.
+    expect(await page.locator('[data-cat-shadow]').evaluate((el) => getComputedStyle(el).opacity)).not.toBe('0');
+  });
+
+  test('Assess to Manage: a pounce with a moth that is missed and fades, once per visit', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await expect(page.locator('[data-cat-moth]')).toHaveCount(1);
+    await settled(page);
+    expect(await posesSeen(page)).toEqual(['loaf', 'stretch', 'hop', 'sitting', 'hop', 'pounce', 'hop', 'sitting']);
+    // The moth slips away and is gone.
+    await expect(page.locator('[data-cat-moth]')).toHaveCount(0, { timeout: 4000 });
+    // Back up and down again: plain hops only.
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await settled(page);
+    expect(await page.locator('[data-cat-moth]').count()).toBe(0);
+    expect((await posesSeen(page)).filter((p) => p === 'pounce')).toHaveLength(1);
+  });
+
+  test('the pounce hop, the hop onto the footer and the hop back up cover no text either', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await expectClear(page, await flightFrames(page, 2200));
+    await settled(page);
+    await jump(page, 99999);
+    await arrived(page, 'contact');
+    await expectClear(page, await flightFrames(page, 1500));
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await expectClear(page, await flightFrames(page, 1500));
+  });
+
+  test('at the narrow width the hop starts below the old card and covers no text', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await expectClear(page, await flightFrames(page, 2200));
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await expectClear(page, await flightFrames(page, 2200));
+  });
+
+  test('a mode that ends and comes back does not replay the pounce or the loaf', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await settled(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await settled(page);
+    const poses = await posesSeen(page);
+    expect(poses.filter((p) => p === 'pounce')).toHaveLength(1);
+    expect(await page.locator('[data-cat-moth]').count()).toBe(0);
+    // Back at the top, the woken cat sits rather than loafing again.
+    await toSection(page, 'summary');
+    await settled(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('sitting');
+  });
+
+  test('the mode ending while the moth is fading takes the moth away at once', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'gap-analysis');
+    await settled(page);
+    await toSection(page, 'nist-browser');
+    await expect(page.locator('[data-cat-moth]')).toHaveAttribute('data-cat-moth-state', 'gone', { timeout: 6000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-cat-moth]')).toHaveCount(0);
+    expect(await catAnimations(page)).toEqual([]);
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  });
+
+  test('Manage to Enforce is a plain hop; the end of the page is a hop and a sleep; scrolling up wakes it to sit', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await posesSeen(page)).toEqual(['sitting']);
+    await toSection(page, 'azure');
+    await settled(page);
+    expect(await posesSeen(page)).toEqual(['sitting', 'hop', 'sitting']);
+    await jump(page, 99999);
+    await arrived(page, 'contact');
+    await settled(page);
+    expect(await posesSeen(page)).toEqual(['sitting', 'hop', 'sitting', 'hop', 'curled']);
+    expect(await poseOf(page)).toBe('curled');
+    // The sleeping cat still breathes, and nothing else moves.
+    await expect.poll(() => catAnimations(page)).toEqual(['cat-breathe']);
+    await toSection(page, 'azure');
+    await settled(page);
+    expect((await posesSeen(page)).at(-1)).toBe('sitting');
+    expect(await page.locator('[data-cat-moth]').count()).toBe(0);
+  });
+
+  test('arrival plays nothing: a deep link lands sitting, the footer lands asleep, About starts sitting', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/#contact');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await page.waitForTimeout(1500);
+    expect(await posesSeen(page)).toEqual(['curled']);
+    const about = await page.context().newPage();
+    await about.setViewportSize(wide);
+    await recordPoses(about);
+    await about.goto('/about/');
+    await expect(about.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await posesSeen(about)).toEqual(['sitting']);
+    // About has the plain hops and the footer sleep.
+    await toSection(about, 'internship');
+    await settled(about);
+    await jump(about, 99999);
+    await expect(about.locator('[data-cat-root]')).toHaveAttribute('data-cat-perch', 'contact');
+    await settled(about);
+    expect((await posesSeen(about)).at(-1)).toBe('curled');
+    expect(await about.locator('[data-cat-moth]').count()).toBe(0);
+  });
+
+  test('a section change during a hop finishes the hop at once and starts the next', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'azure');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    await jump(page, 0);
+    await arrived(page, 'summary');
+    await settled(page);
+    expect(await page.locator('[data-cat-root]').evaluate((el) => el.parentElement!.className)).toBe('summary');
+    expect(await page.locator('[data-cat-art]').evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+  });
+
+  test('idle: sitting breathes, flicks its tail and blinks, and its pupils follow a fine pointer', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect([...new Set(await catAnimations(page))].sort()).toEqual(['cat-blink', 'cat-breathe', 'cat-flick']);
+    expect(await page.locator('html').getAttribute('data-pointer')).toBe('fine');
+    await page.mouse.move(5, 790);
+    await expect
+      .poll(() => page.locator('[data-cat-root]').evaluate((el) => Math.hypot(parseFloat(el.style.getPropertyValue('--cat-look-x')), parseFloat(el.style.getPropertyValue('--cat-look-y')))))
+      .toBeGreaterThan(0.5);
+    const look = await page.locator('[data-cat-root]').evaluate((el) => ({
+      x: parseFloat(el.style.getPropertyValue('--cat-look-x')),
+      y: parseFloat(el.style.getPropertyValue('--cat-look-y')),
+    }));
+    expect(Math.hypot(look.x, look.y)).toBeGreaterThan(0.5);
+    expect(Math.hypot(look.x, look.y)).toBeLessThan(1.4);
+    // The pupil and its catch-light move together, inside the iris.
+    const moved = await page.locator('[data-cat-look]').first().evaluate((el) => getComputedStyle(el).transform);
+    expect(moved).not.toBe('none');
+    // A coarse pointer never tracks.
+    await page.evaluate(() => document.documentElement.setAttribute('data-pointer', 'coarse'));
+    await page.mouse.move(1200, 20);
+    await page.waitForTimeout(100);
+    const after = await page.locator('[data-cat-root]').evaluate((el) => el.style.getPropertyValue('--cat-look-x'));
+    expect(parseFloat(after)).toBeLessThan(0);
+  });
+
+  test('the demo\'s final beat curls the cat for a moment, then it sits again; not while it hops or sleeps', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await recordPoses(page);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    const beat = () => page.evaluate(() => document.dispatchEvent(new CustomEvent('pf:demo:final-beat')));
+    await beat();
+    expect(await poseOf(page)).toBe('curled');
+    await expect.poll(() => poseOf(page), { timeout: 5000 }).toBe('sitting');
+    expect(await posesSeen(page)).toEqual(['sitting', 'curled', 'sitting']);
+    // While it hops, the beat is ignored.
+    await toSection(page, 'azure');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    await beat();
+    await settled(page);
+    expect(await poseOf(page)).toBe('sitting');
+    // On the footer it is already asleep.
+    await jump(page, 99999);
+    await arrived(page, 'contact');
+    await settled(page);
+    await beat();
+    expect(await poseOf(page)).toBe('curled');
+    await page.waitForTimeout(3000);
+    expect(await poseOf(page)).toBe('curled');
+  });
+
+  test('a hidden tab pauses every cat animation, and they resume', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    const states = () =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-cat-root]'))
+          .map((a) => a.playState),
+      );
+    await expect.poll(states).toEqual(['running']);
+    const hide = (hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await hide(true);
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-paused', '');
+    expect(await states()).toEqual(['paused']);
+    await hide(false);
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-paused', '');
+    expect(await states()).toEqual(['running']);
+  });
+
+  test('a hidden tab pauses the sitting cat\'s breathing, tail flick and blink, and they resume', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    const states = () =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .filter((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.closest('[data-cat-root]'))
+          .map((a) => `${(a as CSSAnimation).animationName} ${a.playState}`)
+          .sort(),
+      );
+    await expect.poll(states).toEqual(['cat-blink running', 'cat-breathe running', 'cat-flick running']);
+    const hide = (hidden: boolean) =>
+      page.evaluate((h) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await hide(true);
+    await expect.poll(states).toEqual(['cat-blink paused', 'cat-breathe paused', 'cat-flick paused']);
+    await hide(false);
+    await expect.poll(states).toEqual(['cat-blink running', 'cat-breathe running', 'cat-flick running']);
+  });
+
+  test('a hop waits out a hidden tab', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'azure');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    // No animation frames reach a hidden tab; the clock stops and a late frame adds at most 50ms.
+    await page.evaluate(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      (window as unknown as { held: FrameRequestCallback[] }).held = [];
+      window.requestAnimationFrame = (cb) => {
+        (window as unknown as { held: FrameRequestCallback[] }).held.push(cb);
+        return 1;
+      };
+      (window as unknown as { releaseFrames: () => void }).releaseFrames = () => {
+        window.requestAnimationFrame = raf;
+        for (const cb of (window as unknown as { held: FrameRequestCallback[] }).held) raf(cb);
+      };
+    });
+    await page.waitForTimeout(1500);
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    await page.evaluate(() => (window as unknown as { releaseFrames: () => void }).releaseFrames());
+    // The first frames after the wait add at most 50ms each, so the cat is not carried off to the end by it.
+    expect(await page.locator('[data-cat-root]').evaluate((el) => el.hasAttribute('data-cat-moving'))).toBe(true);
+    await settled(page);
+    expect(await poseOf(page)).toBe('sitting');
+  });
+
+  for (const [label, options, viewport] of [
+    ['reduced motion', { reducedMotion: 'reduce' as const }, wide],
+    ['a phone width', {}, { width: 390, height: 800 }],
+  ] as const) {
+    test(`${label}: static pose on every card, no motion code loaded, nothing animating`, async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, viewport, ...options });
+      const page = await context.newPage();
+      const scripts: string[] = [];
+      page.on('request', (r) => {
+        if (/motion[.\w-]*\.js/.test(r.url())) scripts.push(r.url());
+      });
+      await recordPoses(page);
+      await page.goto('/');
+      for (const y of [0, 700, 1900, 99999]) {
+        await jump(page, y);
+        await page.waitForTimeout(150);
+        expect(await poseOf(page)).toBe('static');
+        await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
+        await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-moving', '');
+      }
+      expect(scripts).toEqual([]);
+      expect(await catAnimations(page)).toEqual([]);
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      await context.close();
+    });
+  }
+
+  test('a change of mode puts the static pose back at once and brings the motion back', async ({ page }) => {
+    await page.setViewportSize(wide);
+    await page.goto('/#nist-browser');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    await toSection(page, 'azure');
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-moving', '');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('static');
+    expect(await page.locator('[data-cat-art]').evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+    expect(await catAnimations(page)).toEqual([]);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(page.locator('[data-cat-root]')).toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('sitting');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.locator('[data-cat-root]')).not.toHaveAttribute('data-cat-alive', '');
+    expect(await poseOf(page)).toBe('static');
   });
 });

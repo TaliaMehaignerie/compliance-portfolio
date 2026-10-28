@@ -50,23 +50,36 @@ test('the demo stage stays sticky at wide width and no ancestor can break it', a
   await context.close();
 });
 
+// Nothing animates where motion is not allowed: reduced motion at a laptop and a phone width, and a phone
+// width under full motion (phones get the static presentation). Every animation and transition on the
+// page counts, with no filter, at several scroll positions, so a new flourish cannot slip one in.
+const stillModes = [
+  { name: 'reduced motion at 1280px', viewport: wide, options: { reducedMotion: 'reduce' as const } },
+  { name: 'reduced motion at 390px', viewport: { width: 390, height: 800 }, options: { reducedMotion: 'reduce' as const } },
+  { name: 'full motion at 390px (phone)', viewport: { width: 390, height: 800 }, options: {} },
+];
+
 for (const { route } of listPages(targets.default.dir)) {
-  test(`no animation runs under reduced motion: /${route}`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport: wide, reducedMotion: 'reduce' });
-    const page = await context.newPage();
-    await page.goto(pageUrl(targets.default, route), { waitUntil: 'networkidle' });
-    const running: string[] = [];
-    const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
-    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
-      await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(Math.max(0, maxScroll) * fraction));
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      running.push(
-        ...(await page.evaluate(() =>
-          document.getAnimations().map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''}`.trim()),
-        )),
-      );
-    }
-    expect([...new Set(running)], `animations running under reduced motion on /${route}`).toEqual([]);
-    await context.close();
-  });
+  for (const { name, viewport, options } of stillModes) {
+    test(`no animation runs under ${name}: /${route}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport, ...options });
+      const page = await context.newPage();
+      await page.goto(pageUrl(targets.default, route), { waitUntil: 'networkidle' });
+      const running: string[] = [];
+      const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+      for (const fraction of [0, 0.1, 0.25, 0.4, 0.5, 0.65, 0.75, 0.9, 1]) {
+        await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), Math.round(Math.max(0, maxScroll) * fraction));
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        // Long enough for a hop, a stretch or a fade that a scroll might have started.
+        await page.waitForTimeout(120);
+        running.push(
+          ...(await page.evaluate(() =>
+            document.getAnimations().map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''}`.trim()),
+          )),
+        );
+      }
+      expect([...new Set(running)], `animations running under ${name} on /${route}`).toEqual([]);
+      await context.close();
+    });
+  }
 }

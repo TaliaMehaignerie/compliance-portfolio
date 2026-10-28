@@ -11,7 +11,8 @@ import { pickSection, referenceLine } from './section-line.ts';
 
 const attribute = 'data-current-section';
 
-function sectionOfHash(sections: HTMLElement[]): string | null {
+// The section a hash names, and the element it points at (the section itself, or something inside it).
+function sectionOfHash(sections: HTMLElement[]): { id: string; target: HTMLElement } | null {
   if (!location.hash) return null;
   let id: string;
   try {
@@ -19,8 +20,9 @@ function sectionOfHash(sections: HTMLElement[]): string | null {
   } catch {
     return null;
   }
-  const section = document.getElementById(id)?.closest<HTMLElement>('[data-section]');
-  return section && sections.includes(section) ? section.getAttribute('data-section') : null;
+  const target = document.getElementById(id);
+  const section = target?.closest<HTMLElement>('[data-section]');
+  return target && section && sections.includes(section) ? { id: section.getAttribute('data-section') ?? '', target } : null;
 }
 
 function init() {
@@ -38,17 +40,20 @@ function init() {
     document.dispatchEvent(new CustomEvent(sectionChangeEvent, { detail: { current: next, previous } }));
   }
 
-  // The section a hash named, while it is still on screen and the reader has not scrolled since the
-  // browser's jump: a deep link to a section near the page end cannot scroll it to the top, and the
-  // sliding line would otherwise pick the footer and send an event right after load.
-  let held: HTMLElement | null = null;
-  const onScreen = (section: HTMLElement) => {
-    const box = section.getBoundingClientRect();
-    return box.bottom > 0 && box.top < html.clientHeight;
+  // The section a hash named, while the browser's jump has left the element it points at on screen and the
+  // reader has not scrolled since: a deep link to a section near the page end cannot scroll it to the top,
+  // and the sliding line would otherwise pick the footer and send an event right after load. A later jump
+  // that takes that element off the screen (an anchor click, a scroll to the top) is the reader going elsewhere.
+  let held: { id: string; target: HTMLElement } | null = null;
+  const onScreen = (target: HTMLElement) => {
+    const top = target.getBoundingClientRect().top;
+    // A little above the window is allowed: the browser leaves a section's own top just off the edge
+    // when it rounds or applies a scroll margin.
+    return top > -80 && top < html.clientHeight;
   };
 
   function measure() {
-    if (held && onScreen(held)) return held.getAttribute('data-section') ?? '';
+    if (held && onScreen(held.target)) return held.id;
     held = null;
     const viewport = html.clientHeight;
     const remaining = html.scrollHeight - viewport - window.scrollY;
@@ -69,9 +74,9 @@ function init() {
   const fromHash = sectionOfHash(sections);
   if (fromHash) {
     hashPending = true;
-    held = sections[ids.indexOf(fromHash)] ?? null;
+    held = fromHash;
     settle = window.setTimeout(release, 1000);
-    set(fromHash);
+    set(fromHash.id);
   } else {
     set(measure());
   }

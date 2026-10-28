@@ -14,6 +14,9 @@ const hardBlockId = 'hard-block';
 // wait is longer, to give the smooth scroll time to start.
 const skipHoldMs = 150;
 const skipStartMs = 400;
+// The final-beat event is sent only once the reader has stayed on the last beat this long, so a fast
+// scroll or an anchor jump that merely passes it does not make the cat curl up.
+const finalDwellMs = 600;
 
 type Beat = { id: string; label: string; caption: string; image: HTMLImageElement };
 
@@ -131,6 +134,7 @@ export function enhance(root: HTMLElement): () => void {
     };
 
     let frame = 0;
+    let dwellTimer = 0;
     // `announce` is false for the first look after building, so a reader already past the end when the
     // demo arrives is not told they just reached it.
     function update(announce: boolean) {
@@ -142,7 +146,16 @@ export function enhance(root: HTMLElement): () => void {
       }
       const previous = current;
       show(position(stage).index);
-      if (announce && current === last && previous !== last) document.dispatchEvent(new CustomEvent(demoFinalBeatEvent));
+      if (current !== last) {
+        window.clearTimeout(dwellTimer);
+      } else if (announce && previous !== last) {
+        window.clearTimeout(dwellTimer);
+        dwellTimer = window.setTimeout(() => {
+          // Still on the last beat and still in the demo's track: a reader who has scrolled on past the demo
+          // is also "on" the last beat by the arithmetic, and has not stayed.
+          if (current === last && !holding && stage && position(stage).inside) document.dispatchEvent(new CustomEvent(demoFinalBeatEvent));
+        }, finalDwellMs);
+      }
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(() => update(true));
@@ -185,6 +198,7 @@ export function enhance(root: HTMLElement): () => void {
       window.removeEventListener('resize', onResize);
       skip?.removeEventListener('click', onSkip);
       window.clearTimeout(holdTimer);
+      window.clearTimeout(dwellTimer);
       if (frame) cancelAnimationFrame(frame);
     };
     placeOf = () => {

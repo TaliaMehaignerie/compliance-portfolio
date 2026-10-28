@@ -46,3 +46,14 @@ test('the default build has the cat on both pages only when the flag is on', () 
   expect(pages.length).toBeGreaterThanOrEqual(2);
   for (const page of pages) expect(page.text.includes('data-cat-root'), page.path).toBe(exported.cat);
 });
+
+test('the default build carries the cat bundle and its motion chunk only when the flag is on, and the all-flags-off build neither', () => {
+  const chunk = (dir: string, pattern: RegExp) => filesIn(dir).filter((file) => pattern.test(file));
+  // The cat's script and the motion module it loads on demand (named for the files they come from).
+  const catScript = /(^|\/)Cat\.astro_astro_type_script[^/]*\.js$/;
+  const motionChunk = /(^|\/)motion\.[^/]*\.js$/;
+  expect(chunk(targets.default.dir, catScript).length > 0).toBe(exported.cat);
+  expect(chunk(targets.default.dir, motionChunk).length > 0).toBe(exported.cat);
+  expect(chunk(targets.flagsOff.dir, catScript)).toEqual([]);
+  expect(chunk(targets.flagsOff.dir, motionChunk)).toEqual([]);
+});
