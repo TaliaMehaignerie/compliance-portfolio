@@ -18,7 +18,7 @@ import { motionChangeEvent } from '../events.ts';
 const rootSelector = '[data-scenery-root]';
 const readyAttribute = 'data-scenery-ready';
 const pausedAttribute = 'data-scenery-paused';
-const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges'];
+const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind'];
 // The narrowest gutter the bird flies in: its 40px width and room to cross (the width is in Scenery.astro).
 const birdGutter = 96;
 // How wide a gutter the sun needs, as a share of the viewport height: its centre can sit 0.62 disks from
