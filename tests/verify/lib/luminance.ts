@@ -154,3 +154,42 @@ export function toneProblems(tokens: Record<string, string>, segments: readonly 
   }
   return problems;
 }
+
+// The one exception to the ceiling: the fireflies. Their two colours are the only scenery tones allowed to be
+// brighter than the ceiling, and only because each firefly is a point of at most 4px with a glow of at most
+// 12px, at most twelve on screen, always in a side gutter clear of text (DESIGN.md, "Fireflies"). The tokens
+// are named so that `isSceneryTone` never reads them as a sky, cloud or ridge tone; this makes sure there are
+// exactly these two, warm, and no third bright token under a firefly name.
+export const fireflyTokens = ['--color-firefly-core', '--color-firefly-glow'];
+export const fireflyLimits = { core: 4, glow: 12, count: 12 };
+
+export function fireflyTokenProblems(tokens: Record<string, string>): string[] {
+  const problems: string[] = [];
+  for (const name of fireflyTokens) {
+    const hex = tokens[name];
+    if (!hex) {
+      problems.push(`${name} is missing from tokens.css`);
+      continue;
+    }
+    const [r, g, b] = parseHex(hex);
+    // Warm: red leads, then green, then blue, with a clear gap between red and blue.
+    if (!(r >= g && g >= b && r - b >= 48)) problems.push(`${name} (${hex}) is not a warm colour`);
+  }
+  for (const name of Object.keys(tokens).filter((n) => /firefly/.test(n) && !fireflyTokens.includes(n))) {
+    problems.push(`${name} is a firefly token that is not one of the two the exception allows`);
+  }
+  return problems;
+}
+
+// What the built page measures for each firefly: its core's size and its glow's reach beyond it, in px.
+export type FireflyMeasure = { core: number; glow: number };
+
+export function fireflySizeProblems(measured: readonly FireflyMeasure[]): string[] {
+  const problems: string[] = [];
+  if (measured.length > fireflyLimits.count) problems.push(`${measured.length} fireflies, over the limit of ${fireflyLimits.count}`);
+  for (const [i, m] of measured.entries()) {
+    if (m.core > fireflyLimits.core) problems.push(`firefly ${i + 1} has a core of ${m.core}px, over ${fireflyLimits.core}px`);
+    if (m.glow > fireflyLimits.glow) problems.push(`firefly ${i + 1} has a glow of ${m.glow}px, over ${fireflyLimits.glow}px`);
+  }
+  return problems;
+}

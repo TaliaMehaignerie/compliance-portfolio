@@ -14,7 +14,7 @@ import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
 import { findResidue } from './lib/residue.ts';
 import { flagFileProblems } from './lib/flag-files.ts';
-import { blend, declarationProblems, expectedTones, lightStrengths, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
+import { blend, declarationProblems, expectedTones, fireflySizeProblems, fireflyTokenProblems, lightStrengths, luminanceCeiling, parseHex, parseTokens, relativeLuminance, toneProblems } from './lib/luminance.ts';
 import { overlapProblems, overlaps } from './lib/overlap.ts';
 import { ancestorProblems, stickyShifts, type AncestorStyle } from './lib/sticky.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
@@ -562,5 +562,42 @@ test.describe('cat overlap', () => {
     expect(found).toHaveLength(2);
     expect(found[0]).toMatch(/^text at 120,120 to 200,140 is under the cat at 100,100 to 150,150$/);
     expect(found[1]).toMatch(/control or avoided region at 90,90/);
+  });
+});
+
+test.describe('the firefly exception', () => {
+  const tokens = { '--color-firefly-core': '#FFE9A8', '--color-firefly-glow': '#FFC15E' };
+
+  test('two warm bright tokens pass, and they are bright enough to need the exception', () => {
+    expect(fireflyTokenProblems(tokens)).toEqual([]);
+    for (const hex of Object.values(tokens)) expect(relativeLuminance(parseHex(hex))).toBeGreaterThan(luminanceCeiling);
+  });
+
+  test('a missing, cold or third firefly token is named', () => {
+    expect(fireflyTokenProblems({ '--color-firefly-core': '#FFE9A8' })).toEqual(['--color-firefly-glow is missing from tokens.css']);
+    expect(fireflyTokenProblems({ ...tokens, '--color-firefly-glow': '#5EC1FF' })).toEqual(['--color-firefly-glow (#5EC1FF) is not a warm colour']);
+    expect(fireflyTokenProblems({ ...tokens, '--color-firefly-trail': '#FFFFFF' })).toEqual(['--color-firefly-trail is a firefly token that is not one of the two the exception allows']);
+  });
+
+  test('the exception covers nothing else: a bright sky, cloud or ridge tone still fails the ceiling', () => {
+    const base: Record<string, string> = {};
+    for (const state of ['top', 'middle', 'end']) {
+      for (const n of [1, 2, 3]) base[`--color-sky-${state}-${n}`] = '#1A1F28';
+      for (const tone of ['top', 'body', 'underside']) base[`--color-cloud-${state}-${tone}`] = '#1A1F28';
+      for (const part of ['far', 'back', 'mid', 'front', 'texture', 'mid-trees', 'front-trees']) base[`--color-ridge-${state}-${part}`] = '#1A1F28';
+    }
+    Object.assign(base, { '--color-horizon-glow': '#E8AAB4', '--color-sun-glow': '#6A4250', '--color-sun-rim': '#2E2630', '--color-sun-disk': '#4A3039', '--color-dawn-fallback-1': '#161B22', '--color-dawn-fallback-2': '#211F2A', '--color-dawn-fallback-3': '#34252F' });
+    expect(toneProblems({ ...base, ...tokens })).toEqual([]);
+    for (const name of ['--color-sky-top-1', '--color-cloud-end-top', '--color-ridge-middle-front-trees']) {
+      expect(toneProblems({ ...base, ...tokens, [name]: '#FFE9A8' }).join('\n'), name).toContain(name);
+    }
+  });
+
+  test('more than twelve fireflies, a core over 4px or a glow over 12px is named', () => {
+    const ok = { core: 4, glow: 11 };
+    expect(fireflySizeProblems(Array(12).fill(ok))).toEqual([]);
+    expect(fireflySizeProblems(Array(13).fill(ok))).toEqual(['13 fireflies, over the limit of 12']);
+    expect(fireflySizeProblems([ok, { core: 5, glow: 11 }])).toEqual(['firefly 2 has a core of 5px, over 4px']);
+    expect(fireflySizeProblems([{ core: 4, glow: 13 }])).toEqual(['firefly 1 has a glow of 13px, over 12px']);
   });
 });

@@ -10,6 +10,7 @@
 //   --scenery-w1, -w2    night to middle over the first half, middle to dawn over the second
 //   --scenery-sun-room   0 to 1: how much of its rim fits in the gutter beside the reading column
 //   --scenery-bird-room  1 when the gutter is wide enough for the bird's flight, else 0 (no bird)
+//   --scenery-firefly-room  1 when the gutter is wide enough for the fireflies' loops, else 0 (no fireflies)
 //   --scenery-ridge-aspect  how much taller than wide the ridges are stretched, so the trees' sway is the same angle on screen
 // The living details are CSS animation. This module only marks the layer `data-scenery-paused` while the
 // tab is hidden, which pauses them all.
@@ -18,9 +19,11 @@ import { motionChangeEvent } from '../events.ts';
 const rootSelector = '[data-scenery-root]';
 const readyAttribute = 'data-scenery-ready';
 const pausedAttribute = 'data-scenery-paused';
-const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind'];
+const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind', 'fireflies'];
 // The narrowest gutter the bird flies in: its 40px width and room to cross (the width is in Scenery.astro).
 const birdGutter = 96;
+// The narrowest gutter the fireflies loop in: their loop is a fifth of the gutter, and a glow is 12px.
+const fireflyGutter = 80;
 // How wide a gutter the sun needs, as a share of the viewport height: its centre can sit 0.62 disks from
 // the column and its rim is 0.56 disks from the centre, and the disk is 26.7% of the ridge band, which is
 // 40% of the height (the same numbers are in Scenery.astro).
@@ -71,6 +74,7 @@ function init() {
     const needed = window.innerHeight * sunGutterShare;
     root!.style.setProperty('--scenery-sun-room', (needed > 0 ? clamp(gutter / needed) : 0).toFixed(3));
     root!.style.setProperty('--scenery-bird-room', gutter >= birdGutter ? '1' : '0');
+    root!.style.setProperty('--scenery-firefly-room', gutter >= fireflyGutter ? '1' : '0');
     // The ridges' SVG is stretched to the plane, a different amount across and down; a sideways skew drawn in
     // its units leans on screen by the ratio of the two, so the sway is scaled by it to stay the same angle.
     const aspect = ridgePlane.offsetWidth > 0 && ridgePlane.offsetHeight > 0 ? ridgePlane.offsetHeight / ridgeBox!.height / (ridgePlane.offsetWidth / ridgeBox!.width) : 1;

@@ -63,6 +63,11 @@
   --color-ridge-end-mid-trees: #1a1621;
   --color-ridge-end-front-trees: #101218;
 
+  /* Fireflies: the one exception to the scenery luminance ceiling (DESIGN.md, "Fireflies"). Small warm points,
+     in the side gutters only, never behind text; verify holds them to at most twelve, a 4px core and a 12px glow. */
+  --color-firefly-core: #ffe9a8;
+  --color-firefly-glow: #ffc15e;
+
   /* Sun */
   --color-sun-rim: #2e2630;
   --color-sun-disk: #4a3039;

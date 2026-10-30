@@ -7,7 +7,7 @@ test.skip(!scenery, 'the scenery flag is off: there is no scene to test');
 
 // The reading column, `--content-max` in tokens.css; the star and sun gutters are the space beside it.
 const contentMax = 900;
-const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind'];
+const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind', 'fireflies'];
 const wide = { width: 1280, height: 800 };
 
 const resolveColor = (page: Page, css: string) =>
@@ -53,7 +53,7 @@ async function ready(page: Page, path = '/') {
 }
 
 test.describe('scenery layer', () => {
-  test('is ready under full motion: a fixed, aria-hidden layer at the scenery z-index with six planes in order', async ({ page }) => {
+  test('is ready under full motion: a fixed, aria-hidden layer at the scenery z-index with seven planes in order', async ({ page }) => {
     await ready(page);
     const root = page.locator('[data-scenery-root]');
     await expect(root).toHaveCount(1);
@@ -493,9 +493,10 @@ test.describe('scenery layer: glow strengths the luminance check assumes', () =>
 
 // The living details are CSS animations; these read them from the page. The animations are paused
 // before they are sampled and moved to a chosen point in their run, so nothing here waits on a clock.
-const livingNames = ['scenery-drift', 'scenery-bird', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b', 'scenery-streak', 'scenery-gust'];
-// Six cloud drifts, one bird, two sways, 24 star twinkles, four wind streaks and the gust that makes the trees sway more.
-const livingCount = 6 + 1 + 2 + 24 + 4 + 1;
+const livingNames = ['scenery-drift', 'scenery-bird', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b', 'scenery-streak', 'scenery-gust', 'scenery-firefly-path', 'scenery-firefly-pulse'];
+// Six cloud drifts, one bird, two sways, 24 star twinkles, four wind streaks, the gust that makes the trees sway more,
+// and for each of twelve fireflies a loop and a pulse.
+const livingCount = 6 + 1 + 2 + 24 + 4 + 1 + 12 * 2;
 const living = (page: Page) =>
   page.evaluate(
     (names) =>
@@ -779,7 +780,7 @@ test.describe('scenery layer: living details', () => {
 
   test('a gust crosses now and then: four faint streaks, on screen for about 17 seconds of every minute, the first a few seconds in', async ({ page }) => {
     await ready(page);
-    expect(await page.locator('[data-scenery-root] > [data-scenery-plane]').last().getAttribute('data-scenery-plane')).toBe('wind');
+    expect(await page.locator('[data-scenery-root] > [data-scenery-plane]').evaluateAll((els) => els.map((el) => el.getAttribute('data-scenery-plane')).slice(-2))).toEqual(['wind', 'fireflies']);
     const run = await page.evaluate(() => {
       const streaks = document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-streak');
       return streaks.map((a) => {
@@ -830,22 +831,59 @@ test.describe('scenery layer: living details', () => {
     const column = { x: (wide.width - contentMax) / 2, y: 0, width: contentMax, height: wide.height };
     const gutter = { x: 0, y: 0, width: (wide.width - contentMax) / 2 - 60, height: wide.height };
     const wind = (css: string) => page.addStyleTag({ content: css });
+    // The fireflies are checked elsewhere; with them painted, taking the wind away shifts the ridges' pixels by a
+    // level or two (the browser groups the layers differently), which would hide what this test is for.
+    await wind("[data-scenery-plane='fireflies'] { visibility: hidden !important; }");
     const shot = (clip: typeof column) => page.screenshot({ clip });
     const hide = await wind("[data-scenery-plane='wind'] { visibility: hidden !important; }");
     const columnWithout = await shot(column);
     const gutterWithout = await shot(gutter);
-    await hide.evaluate((el) => el.remove());
+    await hide.evaluate((el) => (el as Element).remove());
     const columnWith = await shot(column);
     expect(columnWith.equals(columnWithout), 'the column is untouched by the wind').toBe(true);
     // Without the mask the streaks do cross the column, so the test is looking at something.
     const unmasked = await wind("[data-scenery-plane='wind'] { mask-image: none !important; }");
     expect((await shot(column)).equals(columnWithout), 'unmasked, the streaks show in the column').toBe(false);
-    await unmasked.evaluate((el) => el.remove());
+    await unmasked.evaluate((el) => (el as Element).remove());
     // And at the other end of a streak's run, where it is in a gutter, the mask lets it show.
     await page.evaluate(() => {
       for (const a of document.getAnimations()) if ((a as CSSAnimation).animationName === 'scenery-streak') a.currentTime = 60_000 * 0.025;
     });
     expect((await shot(gutter)).equals(gutterWithout), 'a streak in the gutter is seen').toBe(false);
+  });
+
+  test('twelve fireflies, six in each gutter, each on a slow loop and a soft pulse of its own, fading out toward dawn', async ({ page }) => {
+    await ready(page);
+    expect(await page.locator('[data-scenery-gutter="left"] [data-scenery-firefly]').count()).toBe(6);
+    expect(await page.locator('[data-scenery-gutter="right"] [data-scenery-firefly]').count()).toBe(6);
+    const run = await page.evaluate(() => {
+      const timing = (name: string) =>
+        document
+          .getAnimations()
+          .filter((a) => (a as CSSAnimation).animationName === name)
+          .map((a) => ({ duration: Number(a.effect!.getTiming().duration), delay: Number(a.effect!.getTiming().delay) }));
+      return { laps: timing('scenery-firefly-path'), pulses: timing('scenery-firefly-pulse') };
+    });
+    expect(run.laps).toHaveLength(12);
+    expect(run.pulses).toHaveLength(12);
+    for (const lap of run.laps) {
+      expect(lap.duration).toBeGreaterThanOrEqual(20_000);
+      expect(lap.duration).toBeLessThanOrEqual(38_000);
+    }
+    for (const pulse of run.pulses) {
+      expect(pulse.duration).toBeGreaterThanOrEqual(2400);
+      expect(pulse.duration).toBeLessThanOrEqual(5400);
+    }
+    expect(new Set(run.laps.map((l) => `${l.duration}/${l.delay}`)).size, 'no two loops alike').toBe(12);
+    // The light is warm and over the ceiling only because it is so small; it fades with the night.
+    const core = await page.locator('[data-scenery-firefly-light]').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expectColor(core, await resolveColor(page, 'var(--color-firefly-core)'), 'firefly core');
+    const plane = '[data-scenery-plane="fireflies"]';
+    expect(await opacityOf(page, plane)).toBe(1);
+    await scrollToProgress(page, 0.5);
+    expect(await opacityOf(page, plane)).toBeCloseTo(0.5, 2);
+    await scrollToProgress(page, 1);
+    expect(await opacityOf(page, plane)).toBeCloseTo(0, 2);
   });
 
   test('nothing responds to the pointer or the scroll speed: the animations are the same after both', async ({ page }) => {
@@ -855,7 +893,7 @@ test.describe('scenery layer: living details', () => {
     for (const [x, y] of [[10, 10], [640, 400], [1270, 790]] as const) await page.mouse.move(x, y);
     await scrollToProgress(page, 0.7);
     expect(same(await living(page))).toEqual(before);
-    expect([...new Set(await sceneryAnimationNames(page))].sort()).toEqual(['scenery-bird', 'scenery-drift', 'scenery-gust', 'scenery-in', 'scenery-streak', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b']);
+    expect([...new Set(await sceneryAnimationNames(page))].sort()).toEqual(['scenery-bird', 'scenery-drift', 'scenery-firefly-path', 'scenery-firefly-pulse', 'scenery-gust', 'scenery-in', 'scenery-streak', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b']);
   });
 });
 

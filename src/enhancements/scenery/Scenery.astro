@@ -69,6 +69,35 @@ const streaks = [
   { top: 70, width: 240, curve: 'M2 18 C58 2 118 30 172 14 S222 6 238 20' },
 ];
 
+// The fireflies, the numbers to tune by eye. They live in the two side gutters only, so there is never a card
+// or a line of text behind or beside them that they could be mistaken for, and each gutter clips them at the
+// reading column's edge. `perGutter` of them in each (never more than twelve in all, which verify enforces
+// with the size limits: a core of at most 4px and a glow of at most 12px). A firefly drifts round a loop up
+// to `reach` px across and `rise` px up and down, taking between `fastest` and `slowest` seconds a lap, and
+// pulses (a soft light that comes and goes) every `pulseFastest` to `pulseSlowest` seconds. They are
+// the one exception to the luminance ceiling: DESIGN.md says why, and verify holds them to those limits.
+const fireflies = { perGutter: 6, reach: 56, rise: 90, fastest: 20, slowest: 38, pulseFastest: 2.4, pulseSlowest: 5.4 };
+if (fireflies.perGutter * 2 > 12) throw new Error('scenery: more than twelve fireflies');
+const nextFirefly = seededRandom(41);
+const between = (low: number, high: number) => low + nextFirefly() * (high - low);
+const round = (n: number, places = 1) => Math.round(n * 10 ** places) / 10 ** places;
+const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
+  const duration = round(between(fireflies.fastest, fireflies.slowest));
+  const pulse = round(between(fireflies.pulseFastest, fireflies.pulseSlowest));
+  return {
+    side: i % 2 === 0 ? 'left' : 'right',
+    left: round(between(14, 80)),
+    top: round(between(8, 86)),
+    size: round(between(3, 4)),
+    // How far round the loop, as shares of `reach` and `rise`, and which way it goes.
+    across: round(between(0.5, 1) * (nextFirefly() < 0.5 ? -1 : 1), 2),
+    up: round(between(0.5, 1), 2),
+    duration,
+    offset: round(nextFirefly() * duration),
+    pulse,
+    pulseOffset: round(nextFirefly() * pulse),
+  };
+});
 ---
 
 <div data-scenery-root aria-hidden="true">
@@ -150,6 +179,24 @@ const streaks = [
       ))
     }
   </div>
+  <div data-scenery-plane="fireflies" style={`--scenery-firefly-reach:${fireflies.reach}px;--scenery-firefly-rise:${fireflies.rise}px`}>
+    {
+      ['left', 'right'].map((side) => (
+        <div data-scenery-gutter={side}>
+          {flock
+            .filter((f) => f.side === side)
+            .map((f) => (
+              <i
+                data-scenery-firefly
+                style={`left:${f.left}%;top:${f.top}%;--scenery-firefly-size:${f.size}px;--scenery-firefly-across:${f.across};--scenery-firefly-up:${f.up};--scenery-firefly-lap:${f.duration}s;--scenery-firefly-lap-delay:-${f.offset}s;--scenery-firefly-pulse:${f.pulse}s;--scenery-firefly-pulse-delay:-${f.pulseOffset}s`}
+              >
+                <b data-scenery-firefly-light></b>
+              </i>
+            ))}
+        </div>
+      ))
+    }
+  </div>
 </div>
 
 <script>
@@ -167,6 +214,7 @@ const streaks = [
     --scenery-progress: 0;
     --scenery-sun-room: 1;
     --scenery-bird-room: 0;
+    --scenery-firefly-room: 0;
     --scenery-ridge-aspect: 1;
     --scenery-band: 40vh;
     --scenery-sun-diameter: calc(var(--scenery-band) * 0.267);
@@ -568,6 +616,76 @@ const streaks = [
     40%,
     100% {
       --scenery-gust: 0;
+    }
+  }
+
+  /* Fireflies, at night: small warm points that drift round slow loops, each with a soft pulse of light. They
+     are in the two side gutters only (the same boxes the stars use, which clip at the reading column's edge, so
+     a firefly can never be over text, whatever the loop does), fade out toward dawn as the stars do, and are
+     closed off (--scenery-firefly-room, 0 or 1, written by scenery.ts) where the gutter is too narrow for a
+     loop. A firefly is a point of at most 4px with a glow of at most 12px; there are at most twelve. Their
+     colours are the one exception to the luminance ceiling (DESIGN.md, "Fireflies"); verify holds them to it. */
+  [data-scenery-plane='fireflies'] {
+    inset: 0;
+    opacity: calc((1 - var(--scenery-w1) * 0.5 - var(--scenery-w2) * 0.5) * var(--scenery-firefly-room));
+  }
+
+  [data-scenery-firefly] {
+    position: absolute;
+    width: 0;
+    height: 0;
+  }
+
+  [data-scenery-firefly-light] {
+    position: absolute;
+    left: calc(var(--scenery-firefly-size) / -2);
+    top: calc(var(--scenery-firefly-size) / -2);
+    width: var(--scenery-firefly-size);
+    height: var(--scenery-firefly-size);
+    border-radius: 50%;
+    background: var(--color-firefly-core);
+    box-shadow: 0 0 8px 3px color-mix(in srgb, var(--color-firefly-glow) 55%, transparent);
+    opacity: 0.25;
+  }
+
+  /* The loop is narrower in a narrow gutter (a fifth of the gutter, up to the --scenery-firefly-reach in
+     the frontmatter) so it stays mostly inside it. */
+  html[data-scenery-ready] [data-scenery-firefly] {
+    --scenery-firefly-x: calc(min(var(--scenery-firefly-reach), (100vw - var(--content-max)) / 2 * 0.2) * var(--scenery-firefly-across));
+    --scenery-firefly-y: calc(var(--scenery-firefly-rise) * var(--scenery-firefly-up));
+    animation: scenery-firefly-path var(--scenery-firefly-lap) ease-in-out var(--scenery-firefly-lap-delay) infinite;
+  }
+
+  html[data-scenery-ready] [data-scenery-firefly-light] {
+    animation: scenery-firefly-pulse var(--scenery-firefly-pulse) ease-in-out var(--scenery-firefly-pulse-delay) infinite;
+  }
+
+  @keyframes scenery-firefly-path {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    24% {
+      translate: var(--scenery-firefly-x) calc(var(--scenery-firefly-y) * -0.6);
+    }
+    49% {
+      translate: calc(var(--scenery-firefly-x) * 0.25) calc(var(--scenery-firefly-y) * -1);
+    }
+    74% {
+      translate: calc(var(--scenery-firefly-x) * -0.8) calc(var(--scenery-firefly-y) * -0.2);
+    }
+  }
+
+  @keyframes scenery-firefly-pulse {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    38% {
+      opacity: 1;
+    }
+    62% {
+      opacity: 0.55;
     }
   }
 
