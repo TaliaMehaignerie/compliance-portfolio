@@ -364,7 +364,7 @@ test.describe('scenery layer: night to dawn', () => {
     await scrollToProgress(page, 0.5);
     expect(await opacityOf(page, stars)).toBeCloseTo(0.5, 2);
     expect(await opacityOf(page, glow)).toBeCloseTo(0.1, 2);
-    expect(await opacityOf(page, rim)).toBeCloseTo(1, 2);
+    expect(await opacityOf(page, rim)).toBeCloseTo(0.6, 2);
     expect(await opacityOf(page, disk)).toBeCloseTo(0, 2);
     const middle = await sunBottom();
     await scrollToProgress(page, 1);
@@ -1000,5 +1000,36 @@ test.describe('scenery layer: no living details where the scene is off', () => {
       await page.goto('/');
       expect(await sceneryAnimationNames(page)).toEqual([]);
     });
+  });
+});
+
+test.describe('scenery layer: the sun', () => {
+  // Hue and saturation of a hex colour (HSL), to compare the three sun colours.
+  const hsl = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    const h = d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { hue: h * 60, saturation: s };
+  };
+
+  test('the disk, the ring round it and the glow round that are one colour at falling strength: alike in hue and saturation, less opaque outward', async ({ page }) => {
+    await ready(page);
+    const tokens = await page.evaluate(() => Object.fromEntries(['disk', 'rim', 'glow'].map((n) => [n, getComputedStyle(document.documentElement).getPropertyValue(`--color-sun-${n}`).trim()])));
+    const disk = hsl(tokens.disk!);
+    for (const name of ['rim', 'glow'] as const) {
+      const other = hsl(tokens[name]!);
+      expect(Math.abs(other.hue - disk.hue), `${name} hue against the disk`).toBeLessThan(15);
+      expect(Math.abs(other.saturation - disk.saturation), `${name} saturation against the disk`).toBeLessThan(0.12);
+    }
+    // At dawn the disk is fully there, the ring at 60% and the glow at 14%.
+    await scrollToProgress(page, 1);
+    const opacities = [await opacityOf(page, '[data-scenery-sun="disk"]'), await opacityOf(page, '[data-scenery-sun="rim"]'), await opacityOf(page, '[data-scenery-sun="glow"]')];
+    expect(opacities[0]).toBeCloseTo(1, 2);
+    expect(opacities[1]).toBeCloseTo(0.6, 2);
+    expect(opacities[2]).toBeCloseTo(0.14, 2);
   });
 });
