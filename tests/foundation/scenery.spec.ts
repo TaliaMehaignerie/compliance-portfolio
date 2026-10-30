@@ -364,7 +364,7 @@ test.describe('scenery layer: night to dawn', () => {
     await scrollToProgress(page, 0.5);
     expect(await opacityOf(page, stars)).toBeCloseTo(0.5, 2);
     expect(await opacityOf(page, glow)).toBeCloseTo(0.1, 2);
-    expect(await opacityOf(page, rim)).toBeCloseTo(0.6, 2);
+    expect(await opacityOf(page, rim)).toBeCloseTo(0.5, 2);
     expect(await opacityOf(page, disk)).toBeCloseTo(0, 2);
     const middle = await sunBottom();
     await scrollToProgress(page, 1);
@@ -1025,11 +1025,11 @@ test.describe('scenery layer: the sun', () => {
       expect(Math.abs(other.hue - disk.hue), `${name} hue against the disk`).toBeLessThan(15);
       expect(Math.abs(other.saturation - disk.saturation), `${name} saturation against the disk`).toBeLessThan(0.12);
     }
-    // At dawn the disk is fully there, the ring at 60% and the glow at 14%.
+    // At dawn the disk is fully there, the ring at 50% and the glow at 14%.
     await scrollToProgress(page, 1);
     const opacities = [await opacityOf(page, '[data-scenery-sun="disk"]'), await opacityOf(page, '[data-scenery-sun="rim"]'), await opacityOf(page, '[data-scenery-sun="glow"]')];
     expect(opacities[0]).toBeCloseTo(1, 2);
-    expect(opacities[1]).toBeCloseTo(0.6, 2);
+    expect(opacities[1]).toBeCloseTo(0.5, 2);
     expect(opacities[2]).toBeCloseTo(0.14, 2);
   });
 });
