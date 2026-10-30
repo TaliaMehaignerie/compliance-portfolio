@@ -21,7 +21,7 @@ interface Props {
 const { project } = Astro.props;
 
 // The cat on this project's card, one pose per stage so no two cards share one.
-const poseByStage: Record<Project['stage'], PoseName> = { Assess: 'lookup', Manage: 'sitting', Enforce: 'back' };
+const poseByStage: Record<Project['stage'], PoseName> = { Assess: 'lookup', Manage: 'back', Enforce: 'sitting' };
 const pose = poseByStage[project.stage];
 
 // Jargon markers in this section's copy. The set is this section's own, so a term is a toggletip

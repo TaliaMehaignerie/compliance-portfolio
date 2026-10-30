@@ -79,14 +79,14 @@ export function declarationProblems(css: string): string[] {
 
 // How strong each light effect is at the start and end of each half of the page, as Scenery.astro sets
 // it: the sun's glow is 0, 10% and 14% at night, middle and dawn; the horizon glow is 0, 0 and 6%; the
-// ridge rim light is 0, 0 and 8% and the cloud underside warmth 0, 0 and 5%. These last two are the caps
+// ridge rim light is 0, 0 and 8% and the cloud underside warmth 0, 0 and 2.5%. These last two are the caps
 // set so every blended tone stays under the ceiling. scenery.spec.ts pins the same numbers against the
 // real CSS, so the two cannot drift apart unseen.
 export type Strength = readonly [number, number];
 export type LightSegment = { from: (typeof states)[number]; to: (typeof states)[number]; sun: Strength; horizon: Strength; rim: Strength; warmth: Strength };
 export const lightStrengths: readonly LightSegment[] = [
   { from: 'top', to: 'middle', sun: [0, 0.1], horizon: [0, 0], rim: [0, 0], warmth: [0, 0] },
-  { from: 'middle', to: 'end', sun: [0.1, 0.14], horizon: [0, 0.06], rim: [0, 0.08], warmth: [0, 0.05] },
+  { from: 'middle', to: 'end', sun: [0.1, 0.14], horizon: [0, 0.06], rim: [0, 0.08], warmth: [0, 0.025] },
 ];
 
 const lerp = (a: Rgb, b: Rgb, w: number): Rgb => [Math.round(a[0] + (b[0] - a[0]) * w), Math.round(a[1] + (b[1] - a[1]) * w), Math.round(a[2] + (b[2] - a[2]) * w)];

@@ -113,8 +113,8 @@ const pages = [
     cats: [
       { host: '.summary', pose: 'loaf' },
       { host: '.scope', pose: 'lookup' },
-      { host: '.project__card', pose: 'sitting' },
-      { host: '.scope', pose: 'back' },
+      { host: '.project__card', pose: 'back' },
+      { host: '.scope', pose: 'sitting' },
       { host: '.footer', pose: 'curled' },
     ],
   },
@@ -337,7 +337,7 @@ test.describe('idle', () => {
     await page.goto('/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     expect(await page.locator('[data-cat-root][data-cat-alive]').count()).toBe(5);
-    // Assess (lookup) and Manage (sitting) are the two cats with eyes to blink (the pupils' own short
+    // Assess (lookup) and Enforce (sitting) are the two cats with eyes to blink (the pupils' own short
     // transitions are not animations of the cat's).
     const animations = (await animationsOfCats(page)).filter((a) => a.name);
     expect(animations).toEqual([
@@ -481,7 +481,7 @@ test.describe('idle', () => {
     await expect(page.locator('[data-cat-alive]')).toHaveCount(5);
     await page.setViewportSize(phone);
     await expect(page.locator('[data-cat-alive]')).toHaveCount(0);
-    expect(await page.locator('[data-cat-root]').evaluateAll((roots) => roots.map((r) => r.getAttribute('data-cat-pose')))).toEqual(['loaf', 'lookup', 'sitting', 'back', 'curled']);
+    expect(await page.locator('[data-cat-root]').evaluateAll((roots) => roots.map((r) => r.getAttribute('data-cat-pose')))).toEqual(['loaf', 'lookup', 'back', 'sitting', 'curled']);
   });
 });
 
@@ -644,7 +644,7 @@ test.describe('petting', () => {
   const audioLog = (page: Page) => page.evaluate(() => (window as unknown as { audioLog: { made: string[]; plays: number; pauses: number; volumes: number[] } }).audioLog);
   const poses = (page: Page) => page.locator('[data-cat-root]').evaluateAll((roots) => roots.map((r) => r.getAttribute('data-cat-pose')));
   const pet = (page: Page, i: number) => page.locator('[data-cat-button]').nth(i);
-  const order = ['loaf', 'lookup', 'sitting', 'back', 'curled'];
+  const order = ['loaf', 'lookup', 'back', 'sitting', 'curled'];
 
   test('nothing touches the clip on load, scroll, hover or focus', async ({ page }) => {
     await page.setViewportSize(wide);
@@ -734,7 +734,7 @@ test.describe('petting', () => {
     await page.waitForTimeout(1000);
     expect((await poses(page))[2], 'restarted, so still purring 2.5s after the first').toBe('purring');
     await pet(page, 4).click();
-    await expect.poll(() => poses(page)).toEqual(['loaf', 'lookup', 'sitting', 'back', 'purring']);
+    await expect.poll(() => poses(page)).toEqual(['loaf', 'lookup', 'back', 'sitting', 'purring']);
     expect((await audioLog(page)).pauses, 'the first purr\'s clip was stopped').toBeGreaterThanOrEqual(1);
     await expect.poll(() => poses(page), { timeout: 4000 }).toEqual(order);
   });
@@ -793,7 +793,7 @@ test.describe('the controller', () => {
     }, controllerUrl());
   };
   const poses = (page: Page) => page.locator('[data-cat-root]').evaluateAll((roots) => roots.map((r) => r.getAttribute('data-cat-pose')));
-  const order = ['loaf', 'lookup', 'sitting', 'back', 'curled'];
+  const order = ['loaf', 'lookup', 'back', 'sitting', 'curled'];
   const ready = async (page: Page) => {
     await page.setViewportSize(wide);
     await page.goto('/');
@@ -878,7 +878,7 @@ test.describe('the controller', () => {
   test('while held its idle motion pauses: no blink, and the pupils stay where the holder put them', async ({ page }) => {
     await ready(page);
     await page.locator('[data-cat-root][data-cat-pose="sitting"]').scrollIntoViewIfNeeded();
-    await page.locator('[data-cat-button]').nth(2).click({ force: true });
+    await page.locator('[data-cat-button]').nth(3).click({ force: true });
     await expect.poll(() => poses(page), { timeout: 4000 }).toEqual(order);
     await page.evaluate(() => ((window as unknown as W).handle = (window as unknown as W).ctl.acquire()));
     const sitting = page.locator('[data-cat-root][data-cat-pose="sitting"]');

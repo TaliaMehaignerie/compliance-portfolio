@@ -7,7 +7,7 @@ test.skip(!scenery, 'the scenery flag is off: there is no scene to test');
 
 // The reading column, `--content-max` in tokens.css; the star and sun gutters are the space beside it.
 const contentMax = 900;
-const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind', 'fireflies'];
+const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'fireflies'];
 const wide = { width: 1280, height: 800 };
 
 const resolveColor = (page: Page, css: string) =>
@@ -53,7 +53,7 @@ async function ready(page: Page, path = '/') {
 }
 
 test.describe('scenery layer', () => {
-  test('is ready under full motion: a fixed, aria-hidden layer at the scenery z-index with seven planes in order', async ({ page }) => {
+  test('is ready under full motion: a fixed, aria-hidden layer at the scenery z-index with six planes in order', async ({ page }) => {
     await ready(page);
     const root = page.locator('[data-scenery-root]');
     await expect(root).toHaveCount(1);
@@ -493,10 +493,9 @@ test.describe('scenery layer: glow strengths the luminance check assumes', () =>
 
 // The living details are CSS animations; these read them from the page. The animations are paused
 // before they are sampled and moved to a chosen point in their run, so nothing here waits on a clock.
-const livingNames = ['scenery-drift', 'scenery-bird', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b', 'scenery-streak', 'scenery-gust', 'scenery-firefly-path', 'scenery-firefly-pulse'];
-// Six cloud drifts, one bird, two sways, 24 star twinkles, four wind streaks, the gust that makes the trees sway more,
-// and for each of twelve fireflies a loop and a pulse.
-const livingCount = 6 + 1 + 2 + 24 + 4 + 1 + 12 * 2;
+const livingNames = ['scenery-drift', 'scenery-bird', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b', 'scenery-firefly-path', 'scenery-firefly-pulse'];
+// Six cloud drifts, one bird, two sways, 24 star twinkles, and for each of twelve fireflies a loop and a pulse.
+const livingCount = 6 + 1 + 2 + 24 + 12 * 2;
 const living = (page: Page) =>
   page.evaluate(
     (names) =>
@@ -691,25 +690,11 @@ test.describe('scenery layer: living details', () => {
   // The ridges' SVG is stretched to its plane by different amounts across and down, so the angle that counts is the
   // one on screen: the skew in the SVG's units, scaled by the ratio of the two stretches. At a wide, short window
   // the two differ a lot, which is what the 1920 x 600 case is for.
-  // The gust is a share of its period: 0.6 is in the calm after one (the sway is 1.2 degrees), 0.15 is in the
-  // middle of one (the sway is 1.2 plus the 0.6 a gust adds).
-  for (const [size, gustAt, swing] of [
-    [wide, 0.6, 1.2],
-    [{ width: 1920, height: 600 }, 0.6, 1.2],
-    [wide, 0.15, 1.8],
-    [{ width: 1920, height: 600 }, 0.15, 1.8],
-  ] as const) {
-    test(`the mid-ridge trees and the front-ridge tree line sway about their base, at most 2 degrees on screen (${size.width} x ${size.height}, ${gustAt === 0.6 ? 'calm' : 'in a gust'})`, async ({ page }) => {
+  for (const size of [wide, { width: 1920, height: 600 }]) {
+    test(`the mid-ridge trees and the front-ridge tree line sway about their base, at most 2 degrees on screen (${size.width} x ${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
       await page.goto('/', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
-      // Hold the gust at one point of its cycle, so the sway is measured calm or in a gust, not whichever it happens to be.
-      await page.evaluate((at) => {
-        const gust = document.getAnimations().find((a) => (a as CSSAnimation).animationName === 'scenery-gust')!;
-        gust.pause();
-        gust.effect!.updateTiming({ delay: 0 });
-        gust.currentTime = Number(gust.effect!.getTiming().duration) * at;
-      }, gustAt);
       const swings = await page.evaluate(() => {
         const out: { name: string; angles: number[]; originY: number; height: number; box: string }[] = [];
         for (const anim of document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-sway')) {
@@ -734,9 +719,9 @@ test.describe('scenery layer: living details', () => {
       });
       expect(swings.map((s) => s.name).sort()).toEqual(['front-trees', 'mid-trees']);
       for (const s of swings) {
-        // 1.2 degrees by design, 1.8 at the height of a gust, both inside the 2 the story allows.
-        expect(Math.max(...s.angles.map(Math.abs)), s.name).toBeCloseTo(swing, 1);
-        expect(Math.max(...s.angles) - Math.min(...s.angles), `${s.name} actually moves`).toBeGreaterThan(swing * 1.7);
+        // 1.2 degrees by design, well inside the 2 the story allows.
+        expect(Math.max(...s.angles.map(Math.abs)), s.name).toBeCloseTo(1.2, 1);
+        expect(Math.max(...s.angles) - Math.min(...s.angles), `${s.name} actually moves`).toBeGreaterThan(2);
         expect(s.box, s.name).toBe('fill-box');
         expect(s.originY, `${s.name} sways about its base`).toBeCloseTo(s.height, 0);
       }
@@ -776,80 +761,6 @@ test.describe('scenery layer: living details', () => {
     expect(new Set(stars.map((s) => `${s.duration}/${s.delay}`)).size, 'no two stars twinkle in step').toBe(24);
     expect(new Set(stars.map((s) => s.duration)).size, 'each star has a rhythm of its own').toBeGreaterThanOrEqual(20);
     expect(new Set(stars.map((s) => s.name))).toEqual(new Set(['scenery-twinkle-a', 'scenery-twinkle-b']));
-  });
-
-  test('a gust crosses now and then: four faint streaks, on screen for about 17 seconds of every minute, the first a few seconds in', async ({ page }) => {
-    await ready(page);
-    expect(await page.locator('[data-scenery-root] > [data-scenery-plane]').evaluateAll((els) => els.map((el) => el.getAttribute('data-scenery-plane')).slice(-2))).toEqual(['wind', 'fireflies']);
-    const run = await page.evaluate(() => {
-      const streaks = document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-streak');
-      return streaks.map((a) => {
-        a.pause();
-        const timing = a.effect!.getTiming();
-        const el = (a.effect as KeyframeEffect).target as SVGElement;
-        const duration = Number(timing.duration);
-        const delay = Number(timing.delay);
-        a.effect!.updateTiming({ delay: 0 });
-        const seen: number[] = [];
-        for (let i = 0; i < 300; i++) {
-          a.currentTime = (duration * i) / 300;
-          seen.push(Number(getComputedStyle(el).opacity));
-        }
-        return { duration, delay, peak: Math.max(...seen), shown: seen.filter((o) => o > 0.01).length / seen.length, stroke: getComputedStyle(el).stroke, base: getComputedStyle(el).fill };
-      });
-    });
-    expect(run).toHaveLength(4);
-    const ring = await resolveColor(page, 'var(--color-focus-ring)');
-    for (const streak of run) {
-      expect(streak.duration, 'a gust once a minute').toBe(60_000);
-      expect(streak.peak, 'faint').toBeLessThanOrEqual(0.14 + 0.001);
-      expect(streak.peak).toBeGreaterThan(0.1);
-      expect((streak.shown * streak.duration) / 1000, 'seconds each streak is on show').toBeGreaterThan(12);
-      expect((streak.shown * streak.duration) / 1000, 'seconds each streak is on show').toBeLessThan(20);
-      expect(streak.base, 'a line, not a shape').toBe('none');
-      expectColor(streak.stroke, ring, 'streak');
-    }
-    // The first gust is a few seconds in, not at load, and each streak follows the one before.
-    const delays = run.map((r) => r.delay);
-    expect(delays[0]).toBeGreaterThanOrEqual(5000);
-    expect(delays[0]).toBeLessThanOrEqual(15_000);
-    for (let i = 1; i < delays.length; i++) expect(delays[i]!).toBeGreaterThan(delays[i - 1]!);
-  });
-
-  test('nothing crosses the reading column: with the streaks in the middle of the page the column looks the same with or without them, and the gutters do not', async ({ page }) => {
-    await ready(page);
-    // Every animation held still, with the four streaks half-way across the window, which is over the column.
-    await page.evaluate(() => {
-      for (const a of document.getAnimations()) {
-        a.pause();
-        if ((a as CSSAnimation).animationName === 'scenery-streak') {
-          a.effect!.updateTiming({ delay: 0 });
-          a.currentTime = 60_000 * 0.14;
-        }
-      }
-    });
-    const column = { x: (wide.width - contentMax) / 2, y: 0, width: contentMax, height: wide.height };
-    const gutter = { x: 0, y: 0, width: (wide.width - contentMax) / 2 - 60, height: wide.height };
-    const wind = (css: string) => page.addStyleTag({ content: css });
-    // The fireflies are checked elsewhere; with them painted, taking the wind away shifts the ridges' pixels by a
-    // level or two (the browser groups the layers differently), which would hide what this test is for.
-    await wind("[data-scenery-plane='fireflies'] { visibility: hidden !important; }");
-    const shot = (clip: typeof column) => page.screenshot({ clip });
-    const hide = await wind("[data-scenery-plane='wind'] { visibility: hidden !important; }");
-    const columnWithout = await shot(column);
-    const gutterWithout = await shot(gutter);
-    await hide.evaluate((el) => (el as Element).remove());
-    const columnWith = await shot(column);
-    expect(columnWith.equals(columnWithout), 'the column is untouched by the wind').toBe(true);
-    // Without the mask the streaks do cross the column, so the test is looking at something.
-    const unmasked = await wind("[data-scenery-plane='wind'] { mask-image: none !important; }");
-    expect((await shot(column)).equals(columnWithout), 'unmasked, the streaks show in the column').toBe(false);
-    await unmasked.evaluate((el) => (el as Element).remove());
-    // And at the other end of a streak's run, where it is in a gutter, the mask lets it show.
-    await page.evaluate(() => {
-      for (const a of document.getAnimations()) if ((a as CSSAnimation).animationName === 'scenery-streak') a.currentTime = 60_000 * 0.025;
-    });
-    expect((await shot(gutter)).equals(gutterWithout), 'a streak in the gutter is seen').toBe(false);
   });
 
   test('twelve fireflies, six in each gutter, each on a slow loop and a soft pulse of its own, fading out toward dawn', async ({ page }) => {
@@ -893,7 +804,7 @@ test.describe('scenery layer: living details', () => {
     for (const [x, y] of [[10, 10], [640, 400], [1270, 790]] as const) await page.mouse.move(x, y);
     await scrollToProgress(page, 0.7);
     expect(same(await living(page))).toEqual(before);
-    expect([...new Set(await sceneryAnimationNames(page))].sort()).toEqual(['scenery-bird', 'scenery-drift', 'scenery-firefly-path', 'scenery-firefly-pulse', 'scenery-gust', 'scenery-in', 'scenery-streak', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b']);
+    expect([...new Set(await sceneryAnimationNames(page))].sort()).toEqual(['scenery-bird', 'scenery-drift', 'scenery-firefly-path', 'scenery-firefly-pulse', 'scenery-in', 'scenery-sway', 'scenery-twinkle-a', 'scenery-twinkle-b']);
   });
 });
 
@@ -901,7 +812,7 @@ test.describe('scenery layer: dawn light', () => {
   const rims = (page: Page) => page.locator('[data-scenery-rim]').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
   const warmth = (page: Page) => page.locator('[data-scenery-cloud-warmth]').evaluateAll((els) => els.map((el) => Number(getComputedStyle(el).opacity)));
 
-  test('rim opacity and underside warmth are 0 at the top, 0 in the middle and at their caps (8% and 5%) at the bottom', async ({ page }) => {
+  test('rim opacity and underside warmth are 0 at the top, 0 in the middle and at their caps (8% and 2.5%) at the bottom', async ({ page }) => {
     await ready(page);
     expect(await rims(page)).toEqual([0, 0, 0]);
     expect(await warmth(page)).toEqual([0, 0, 0, 0, 0, 0]);
@@ -910,10 +821,10 @@ test.describe('scenery layer: dawn light', () => {
     for (const o of [...(await rims(page)), ...(await warmth(page))]) expect(o).toBeCloseTo(0, 3);
     await scrollToProgress(page, 0.75);
     for (const o of await rims(page)) expect(o).toBeCloseTo(0.04, 2);
-    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.025, 2);
+    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.0125, 3);
     await scrollToProgress(page, 1);
     for (const o of await rims(page)) expect(o).toBeCloseTo(0.08, 3);
-    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.05, 3);
+    for (const o of await warmth(page)) expect(o).toBeCloseTo(0.025, 3);
   });
 
   test('the rim is a 1.5px line of horizon-glow on the far, back and mid ridge crests, clipped to the ridge', async ({ page }) => {
@@ -998,7 +909,7 @@ test.describe('scenery layer: dawn light', () => {
     }
   });
 
-  test('the rim is 0, 0 and 8% and the underside warmth 0, 0 and 5% at night, middle and dawn, as the verify check has them', async ({ page }) => {
+  test('the rim is 0, 0 and 8% and the underside warmth 0, 0 and 2.5% at night, middle and dawn, as the verify check has them', async ({ page }) => {
     await ready(page);
     const toEnd = lightStrengths.find((s) => s.to === 'end')!;
     const rim = () => opacityOf(page, '[data-scenery-rim="far"]');
@@ -1012,7 +923,7 @@ test.describe('scenery layer: dawn light', () => {
     expect(await rim()).toBeCloseTo(toEnd.rim[1], 3);
     expect(await warm()).toBeCloseTo(toEnd.warmth[1], 3);
     // The caps the spec names.
-    expect([toEnd.rim[1], toEnd.warmth[1]]).toEqual([0.08, 0.05]);
+    expect([toEnd.rim[1], toEnd.warmth[1]]).toEqual([0.08, 0.025]);
   });
 });
 

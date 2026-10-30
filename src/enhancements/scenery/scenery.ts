@@ -19,7 +19,7 @@ import { motionChangeEvent } from '../events.ts';
 const rootSelector = '[data-scenery-root]';
 const readyAttribute = 'data-scenery-ready';
 const pausedAttribute = 'data-scenery-paused';
-const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'wind', 'fireflies'];
+const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'fireflies'];
 // The narrowest gutter the bird flies in: its 40px width and room to cross (the width is in Scenery.astro).
 const birdGutter = 96;
 // The narrowest gutter the fireflies loop in: their loop is a fifth of the gutter, and a glow is 12px.

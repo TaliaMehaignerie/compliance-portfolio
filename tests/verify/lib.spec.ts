@@ -321,7 +321,7 @@ test.describe('scenery luminance', () => {
   });
 
   test('the dawn rim light and the cloud underside warmth are held to their caps, and a strong one is named', () => {
-    // As dark as the real dawn tones, so the caps (8% rim, 5% warmth) are what is under test.
+    // As dark as the real dawn tones, so the caps (8% rim, 2.5% warmth) are what is under test.
     const dawn = { ...full(), '--color-ridge-end-far': '#31242E', '--color-ridge-end-back': '#2A2230', '--color-ridge-end-mid': '#211D28', '--color-cloud-end-underside': '#3A2A35' };
     expect(toneProblems(dawn)).toEqual([]);
     const stronger = (key: 'rim' | 'warmth', cap: number) => lightStrengths.map((s) => (s.to === 'end' ? { ...s, [key]: [0, cap] as const } : s));
@@ -337,7 +337,7 @@ test.describe('scenery luminance', () => {
 
   test('the rim and the warmth are checked only over the tones they sit on', () => {
     // White light over a dawn tone as bright as the ceiling allows: named when it is a ridge with a rim or a cloud underside.
-    const bright = (name: string) => toneProblems({ ...full(), [name]: '#3A2A35', '--color-horizon-glow': '#FFFFFF' }).join('\n');
+    const bright = (name: string) => toneProblems({ ...full(), [name]: '#46323D', '--color-horizon-glow': '#FFFFFF' }).join('\n');
     expect(bright('--color-ridge-end-mid')).toContain('ridge rim light');
     expect(bright('--color-ridge-end-front')).not.toContain('ridge rim light');
     expect(bright('--color-cloud-end-underside')).toContain('cloud underside warmth');

@@ -1,6 +1,6 @@
 ---
 // The Ridgeline scene: a fixed, background-only layer of independent planes (sky, stars, clouds, sun,
-// ridges, wind) that moves from night to dawn with the scroll and has a few slow living details. It is hidden
+// ridges) that moves from night to dawn with the scroll and has a few slow living details. It is hidden
 // until scenery.ts marks <html data-scenery-ready>, so phones, reduced motion and JS off keep the static
 // dawn gradient and have no animation at all. Every hook and selector is a `data-scenery-*` attribute,
 // so a build with the flag off can be checked for any trace of it.
@@ -55,20 +55,6 @@ const twinkles = stars.map((_, i) => {
   const duration = Math.round((twinkle.shortest + ((slots[i]! + nextTwinkle()) * (twinkle.longest - twinkle.shortest)) / stars.length) * 100) / 100;
   return { duration, offset: Math.round(nextTwinkle() * duration * 10) / 10, pattern: nextTwinkle() < 0.5 ? 'a' : 'b' };
 });
-// The wind, the numbers to tune by eye. A gust comes every `gust.period` seconds (the first `gust.first`
-// seconds after the scene appears) and lasts about 30% of it: a few faint curved streaks cross the scene, each
-// starting `gust.stagger` seconds after the one before, and the trees sway by up to `gust.extraSway` degrees
-// more than their usual 1.2 while it blows. The streaks never show over the reading column (see the styles).
-const gust = { period: 60, first: 8, stagger: 1.6, extraSway: 0.6 };
-// Each streak: how far down the scene it runs (% of the window's height), how long it is (px) and a curve for
-// its shape in a 240 x 36 box. All cross in the same time (the first 28% of the gust's period).
-const streaks = [
-  { top: 14, width: 200, curve: 'M2 26 C50 4 112 34 160 14 S214 8 238 14' },
-  { top: 30, width: 260, curve: 'M2 12 C60 34 120 2 176 20 S226 26 238 18' },
-  { top: 52, width: 180, curve: 'M2 20 C40 32 96 4 150 16 S212 30 238 12' },
-  { top: 70, width: 240, curve: 'M2 18 C58 2 118 30 172 14 S222 6 238 20' },
-];
-
 // The fireflies, the numbers to tune by eye. They live in the two side gutters only, so there is never a card
 // or a line of text behind or beside them that they could be mistaken for, and each gutter clips them at the
 // reading column's edge. `perGutter` of them in each (never more than twelve in all, which verify enforces
@@ -144,7 +130,7 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
     <div data-scenery-sun="rim"></div>
     <div data-scenery-sun="disk"></div>
   </div>
-  <div data-scenery-plane="ridges" style={`--scenery-gust-sway:${gust.extraSway}deg;--scenery-gust-period:${gust.period}s;--scenery-gust-delay:${gust.first}s`}>
+  <div data-scenery-plane="ridges">
     <svg viewBox={ridgeViewBox} preserveAspectRatio="none" focusable="false">
       <defs>
         {rims.map((rim) => <clipPath id={`scenery-clip-${rim.name}`}><path d={rim.ridge}></path></clipPath>)}
@@ -164,20 +150,6 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
         ))
       }
     </svg>
-  </div>
-  <div data-scenery-plane="wind">
-    {
-      streaks.map((streak, i) => (
-        <svg
-          data-scenery-streak
-          viewBox="0 0 240 36"
-          focusable="false"
-          style={`top:${streak.top}%;width:${streak.width}px;--scenery-streak-delay:${gust.first + i * gust.stagger}s;--scenery-streak-duration:${gust.period}s`}
-        >
-          <path d={streak.curve}></path>
-        </svg>
-      ))
-    }
   </div>
   <div data-scenery-plane="fireflies" style={`--scenery-firefly-reach:${fireflies.reach}px;--scenery-firefly-rise:${fireflies.rise}px`}>
     {
@@ -446,13 +418,13 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
   }
 
   /* Dawn light. Both effects are a layer of horizon-glow over the tone it warms, at an opacity that grows
-     with the dawn weight and is capped (the 0.08 and 0.05 below) so every blended tone stays at or under the
+     with the dawn weight and is capped (the 0.08 and 0.025 below) so every blended tone stays at or under the
      0.0399 luminance ceiling. Neither shows at night or in the middle state. The caps are repeated in
      tests/verify/lib/luminance.ts, which checks them against the real tokens, and pinned against this CSS
      by scenery.spec.ts, so change all three together. */
   [data-scenery-cloud-warmth] {
     fill: var(--color-horizon-glow);
-    opacity: calc(var(--scenery-w2) * 0.05);
+    opacity: calc(var(--scenery-w2) * 0.025);
   }
 
   /* The rim is stroked 3px along a ridge's crest and clipped to the ridge, so 1.5px of it shows, on the
@@ -536,86 +508,6 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
     }
     75% {
       opacity: calc(var(--scenery-star-opacity) * 0.7);
-    }
-  }
-
-  /* The wind. A gust is a few faint curved streaks that cross the whole window, over the clouds and the
-     ridges (the wind plane is the last, on top of them), while the trees sway a little more. The streaks are
-     one thin line of the star colour at no more than 14% opacity, and the plane is masked clear of the reading
-     column (with a 60px fade in the gutter beside it), so nothing crosses behind the text and the streaks
-     are only ever seen in the gutters. Each streak's cycle is the gust period, of which it is on show for the
-     first 28%, then at rest; each starts a little after the one before. The numbers are `gust` and `streaks`
-     in the frontmatter. */
-  [data-scenery-plane='wind'] {
-    inset: 0;
-    mask-image: linear-gradient(
-      to right,
-      currentcolor 0,
-      currentcolor calc(50% - var(--content-max) / 2 - 60px),
-      transparent calc(50% - var(--content-max) / 2),
-      transparent calc(50% + var(--content-max) / 2),
-      currentcolor calc(50% + var(--content-max) / 2 + 60px),
-      currentcolor 100%
-    );
-  }
-
-  [data-scenery-streak] {
-    position: absolute;
-    left: 0;
-    height: auto;
-    aspect-ratio: 240 / 36;
-    fill: none;
-    stroke: var(--color-focus-ring);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    opacity: 0;
-    translate: -280px 0;
-  }
-
-  html[data-scenery-ready] [data-scenery-streak] {
-    animation: scenery-streak var(--scenery-streak-duration) linear var(--scenery-streak-delay) infinite;
-  }
-
-  @keyframes scenery-streak {
-    0% {
-      translate: -280px 0;
-      opacity: 0;
-    }
-    5%,
-    23% {
-      opacity: 0.14;
-    }
-    28%,
-    100% {
-      translate: calc(100vw + 40px) 0;
-      opacity: 0;
-    }
-  }
-
-  /* While it blows the trees sway more: --scenery-gust (0 to 1, a registered number so it can be animated)
-     rises and falls with the gust and adds up to --scenery-gust-sway degrees to the sway's 1.2. It is set on
-     the ridges' plane, which holds the trees. Without @property support the trees keep their usual sway. */
-  @property --scenery-gust {
-    syntax: '<number>';
-    inherits: true;
-    initial-value: 0;
-  }
-
-  html[data-scenery-ready] [data-scenery-plane='ridges'] {
-    animation: scenery-gust var(--scenery-gust-period) linear var(--scenery-gust-delay) infinite;
-  }
-
-  @keyframes scenery-gust {
-    0% {
-      --scenery-gust: 0;
-    }
-    5%,
-    30% {
-      --scenery-gust: 1;
-    }
-    40%,
-    100% {
-      --scenery-gust: 0;
     }
   }
 
@@ -758,10 +650,10 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
   @keyframes scenery-sway {
     0%,
     100% {
-      transform: skewX(calc(atan(tan(1.2deg + var(--scenery-gust, 0) * var(--scenery-gust-sway, 0deg)) * var(--scenery-ridge-aspect)) * -1));
+      transform: skewX(calc(atan(tan(1.2deg) * var(--scenery-ridge-aspect)) * -1));
     }
     50% {
-      transform: skewX(atan(tan(1.2deg + var(--scenery-gust, 0) * var(--scenery-gust-sway, 0deg)) * var(--scenery-ridge-aspect)));
+      transform: skewX(atan(tan(1.2deg) * var(--scenery-ridge-aspect)));
     }
   }
 
