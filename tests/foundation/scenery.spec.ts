@@ -110,7 +110,7 @@ test.describe('scenery layer', () => {
   test('ridges are flat fills with no stroke or gradient; only the contour lines are strokes', async ({ page }) => {
     await ready(page);
     const far = await resolveColor(page, 'var(--color-ridge-top-far)');
-    const front = await resolveColor(page, 'var(--color-ridge-top-front)');
+    const frontTrees = await resolveColor(page, 'var(--color-ridge-top-front-trees)');
     const ridges = await page.locator('[data-scenery-ridge]').evaluateAll((els) =>
       els.map((el) => {
         const s = getComputedStyle(el);
@@ -124,7 +124,7 @@ test.describe('scenery layer', () => {
       expect(() => toRgb(r.fill), r.name!).not.toThrow();
     }
     expectColor(ridges[0]!.fill, far, 'far');
-    expectColor(ridges[5]!.fill, front, 'front-trees');
+    expectColor(ridges[5]!.fill, frontTrees, 'front-trees');
     const contours = await page.locator('[data-scenery-contour]').evaluateAll((els) => els.map((el) => ({ fill: getComputedStyle(el).fill, stroke: getComputedStyle(el).stroke })));
     expect(contours).toHaveLength(2);
     for (const c of contours) {
@@ -234,7 +234,7 @@ test.describe('scenery layer: palette and modes', () => {
     for (const tone of ['top', 'body', 'underside']) {
       expectColor(await layerColor(page, `cloud-${tone}`), await token(`cloud-top-${tone}`), `cloud ${tone}`);
     }
-    for (const part of ['far', 'back', 'mid', 'front', 'texture']) {
+    for (const part of ['far', 'back', 'mid', 'front', 'texture', 'mid-trees', 'front-trees']) {
       expectColor(await layerColor(page, `ridge-${part}`), await token(`ridge-top-${part}`), `ridge ${part}`);
     }
     for (const n of [1, 2, 3]) expectColor(await layerColor(page, `sky-${n}`), await token(`sky-top-${n}`), `sky ${n}`);
@@ -254,9 +254,9 @@ test.describe('scenery layer: palette and modes', () => {
       ['far', 'far'],
       ['back', 'back'],
       ['mid', 'mid'],
-      ['mid-trees', 'mid'],
+      ['mid-trees', 'mid-trees'],
       ['front', 'front'],
-      ['front-trees', 'front'],
+      ['front-trees', 'front-trees'],
     ] as const) {
       expectColor(fills[`ridge-${hook}`]!, await token(`ridge-top-${name}`), hook);
     }
@@ -319,7 +319,7 @@ test.describe('scenery layer: night to dawn', () => {
       const check = async (state: 'top' | 'middle' | 'end', at: string) => {
         for (const n of [1, 2, 3]) expectColor(await layerColor(page, `sky-${n}`), await token(`sky-${state}-${n}`), `${at} sky ${n}`);
         for (const tone of ['top', 'body', 'underside']) expectColor(await layerColor(page, `cloud-${tone}`), await token(`cloud-${state}-${tone}`), `${at} cloud ${tone}`);
-        for (const part of ['far', 'back', 'mid', 'front', 'texture']) expectColor(await layerColor(page, `ridge-${part}`), await token(`ridge-${state}-${part}`), `${at} ridge ${part}`);
+        for (const part of ['far', 'back', 'mid', 'front', 'texture', 'mid-trees', 'front-trees']) expectColor(await layerColor(page, `ridge-${part}`), await token(`ridge-${state}-${part}`), `${at} ridge ${part}`);
       };
       await check('top', 'top');
       await scrollToProgress(page, 0.5);

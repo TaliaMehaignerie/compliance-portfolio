@@ -46,16 +46,22 @@
   --color-ridge-top-mid: #171c24;
   --color-ridge-top-front: #13171d;
   --color-ridge-top-texture: #161a21;
+  --color-ridge-top-mid-trees: #10141a;
+  --color-ridge-top-front-trees: #0d1014;
   --color-ridge-middle-far: #20232d;
   --color-ridge-middle-back: #1d212a;
   --color-ridge-middle-mid: #191d26;
   --color-ridge-middle-front: #14181f;
   --color-ridge-middle-texture: #171b23;
+  --color-ridge-middle-mid-trees: #12161d;
+  --color-ridge-middle-front-trees: #0e1116;
   --color-ridge-end-far: #31242e;
   --color-ridge-end-back: #2a2230;
   --color-ridge-end-mid: #211d28;
   --color-ridge-end-front: #181a21;
   --color-ridge-end-texture: #1b1c25;
+  --color-ridge-end-mid-trees: #1a171f;
+  --color-ridge-end-front-trees: #111217;
 
   /* Sun */
   --color-sun-rim: #2e2630;

@@ -43,7 +43,7 @@ export function parseTokens(css: string): Record<string, string> {
 export const states = ['top', 'middle', 'end'] as const;
 const skyStops = ['1', '2', '3'];
 const cloudTones = ['top', 'body', 'underside'];
-const ridgeParts = ['far', 'back', 'mid', 'front', 'texture'];
+const ridgeParts = ['far', 'back', 'mid', 'front', 'texture', 'mid-trees', 'front-trees'];
 
 // Every scenery tone the design defines: the full set must be there and checked, so a deleted or
 // renamed token is a failure rather than a silently smaller check.

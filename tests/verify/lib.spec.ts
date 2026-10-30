@@ -259,7 +259,7 @@ test.describe('scenery luminance', () => {
     for (const state of ['top', 'middle', 'end']) {
       for (const n of [1, 2, 3]) tokens[`--color-sky-${state}-${n}`] = '#1A1F28';
       for (const tone of ['top', 'body', 'underside']) tokens[`--color-cloud-${state}-${tone}`] = '#1A1F28';
-      for (const part of ['far', 'back', 'mid', 'front', 'texture']) tokens[`--color-ridge-${state}-${part}`] = '#1A1F28';
+      for (const part of ['far', 'back', 'mid', 'front', 'texture', 'mid-trees', 'front-trees']) tokens[`--color-ridge-${state}-${part}`] = '#1A1F28';
     }
     return tokens;
   };
@@ -298,11 +298,11 @@ test.describe('scenery luminance', () => {
   });
 
   test('every token the design defines is expected, and one deleted among many is named', () => {
-    expect(expectedTones).toHaveLength(38);
+    expect(expectedTones).toHaveLength(44);
     const tokens = full();
     delete tokens['--color-cloud-middle-underside'];
     expect(toneProblems(tokens)).toEqual(['--color-cloud-middle-underside is missing from tokens.css']);
-    expect(toneProblems({}).length).toBeGreaterThan(38);
+    expect(toneProblems({}).length).toBeGreaterThan(44);
   });
 
   test('a bright horizon glow, sun rim or sun disk is named', () => {
