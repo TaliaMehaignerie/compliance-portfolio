@@ -18,50 +18,50 @@
   --color-status-blocked: #e59e9e;
 
   /* Scenery: sky gradient stops (top -> end of page) */
-  --color-sky-top-1: #10141a;
-  --color-sky-top-2: #161b22;
-  --color-sky-top-3: #181d25;
-  --color-sky-middle-1: #12171e;
-  --color-sky-middle-2: #1a1f28;
-  --color-sky-middle-3: #211f2a;
-  --color-sky-end-1: #161b24;
-  --color-sky-end-2: #241f2b;
-  --color-sky-end-3: #34252f;
+  --color-sky-top-1: #0f141b;
+  --color-sky-top-2: #141b24;
+  --color-sky-top-3: #161d27;
+  --color-sky-middle-1: #101720;
+  --color-sky-middle-2: #181f2b;
+  --color-sky-middle-3: #211e2d;
+  --color-sky-end-1: #141b27;
+  --color-sky-end-2: #251e2e;
+  --color-sky-end-3: #372331;
   --color-horizon-glow: #e8aab4;
 
   /* Clouds (top / body / underside) per scroll state */
-  --color-cloud-top-top: #1d232d;
-  --color-cloud-top-body: #1a1f28;
-  --color-cloud-top-underside: #171c24;
-  --color-cloud-middle-top: #232732;
-  --color-cloud-middle-body: #1f232d;
-  --color-cloud-middle-underside: #24222d;
-  --color-cloud-end-top: #30283a;
-  --color-cloud-end-body: #2c2430;
-  --color-cloud-end-underside: #3a2a35;
+  --color-cloud-top-top: #1b2330;
+  --color-cloud-top-body: #181f2b;
+  --color-cloud-top-underside: #151c26;
+  --color-cloud-middle-top: #212735;
+  --color-cloud-middle-body: #1d2330;
+  --color-cloud-middle-underside: #242130;
+  --color-cloud-end-top: #31263e;
+  --color-cloud-end-body: #2d2333;
+  --color-cloud-end-underside: #3d2837;
 
   /* Ridges (far / back / mid / front / front texture) per scroll state */
-  --color-ridge-top-far: #1c222b;
-  --color-ridge-top-back: #1a2029;
-  --color-ridge-top-mid: #171c24;
-  --color-ridge-top-front: #13171d;
-  --color-ridge-top-texture: #161a21;
-  --color-ridge-top-mid-trees: #10141a;
-  --color-ridge-top-front-trees: #0d1014;
-  --color-ridge-middle-far: #20232d;
-  --color-ridge-middle-back: #1d212a;
-  --color-ridge-middle-mid: #191d26;
-  --color-ridge-middle-front: #14181f;
-  --color-ridge-middle-texture: #171b23;
-  --color-ridge-middle-mid-trees: #12161d;
-  --color-ridge-middle-front-trees: #0e1116;
-  --color-ridge-end-far: #31242e;
-  --color-ridge-end-back: #2a2230;
-  --color-ridge-end-mid: #211d28;
-  --color-ridge-end-front: #181a21;
-  --color-ridge-end-texture: #1b1c25;
-  --color-ridge-end-mid-trees: #1a171f;
-  --color-ridge-end-front-trees: #111217;
+  --color-ridge-top-far: #1a222e;
+  --color-ridge-top-back: #18202c;
+  --color-ridge-top-mid: #151c26;
+  --color-ridge-top-front: #12171e;
+  --color-ridge-top-texture: #141a23;
+  --color-ridge-top-mid-trees: #0f141b;
+  --color-ridge-top-front-trees: #0c1015;
+  --color-ridge-middle-far: #1f222f;
+  --color-ridge-middle-back: #1b212c;
+  --color-ridge-middle-mid: #171d28;
+  --color-ridge-middle-front: #121821;
+  --color-ridge-middle-texture: #151b25;
+  --color-ridge-middle-mid-trees: #10161f;
+  --color-ridge-middle-front-trees: #0d1117;
+  --color-ridge-end-far: #332230;
+  --color-ridge-end-back: #2b2133;
+  --color-ridge-end-mid: #221c2b;
+  --color-ridge-end-front: #171a23;
+  --color-ridge-end-texture: #1a1c27;
+  --color-ridge-end-mid-trees: #1a1621;
+  --color-ridge-end-front-trees: #101218;
 
   /* Sun */
   --color-sun-rim: #2e2630;
@@ -69,9 +69,9 @@
   --color-sun-glow: #6a4250;
 
   /* Static dawn fallback gradient (reduced motion, phones, no JS); stops at 0 / 50 / 100% */
-  --color-dawn-fallback-1: #161b22;
-  --color-dawn-fallback-2: #211f2a;
-  --color-dawn-fallback-3: #34252f;
+  --color-dawn-fallback-1: #141b24;
+  --color-dawn-fallback-2: #211e2d;
+  --color-dawn-fallback-3: #372331;
 
   /* Easter-egg room */
   --color-floor-band: #0c0f14;
