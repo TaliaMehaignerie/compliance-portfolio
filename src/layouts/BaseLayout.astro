@@ -2,7 +2,7 @@
 import { Font } from 'astro:assets';
 import { site } from '../config/site.ts';
 import { url } from '../config/url.ts';
-import { phone, catPin } from '../config/breakpoints.ts';
+import { phone } from '../config/breakpoints.ts';
 import { motionChangeEvent } from '../enhancements/events.ts';
 import Scenery from 'flourish:scenery';
 import '../styles/tokens.css';
@@ -46,20 +46,19 @@ const ogImage = new URL(url('/og.png'), site).href;
 
     <!-- Motion gate: the only inline script and the only matchMedia caller. It runs before first
          paint and mirrors three attributes onto <html>. With JS off they are simply absent. -->
-    <script is:inline define:vars={{ phone, catPin, motionChangeEvent }}>
+    <script is:inline define:vars={{ phone, motionChangeEvent }}>
       (function () {
         var root = document.documentElement;
         var queries = {
           reduced: matchMedia('(prefers-reduced-motion: reduce)'),
           phone: matchMedia('(max-width: ' + phone + 'px)'),
-          narrow: matchMedia('(max-width: ' + (catPin - 0.02) + 'px)'),
           fine: matchMedia('(pointer: fine)'),
         };
 
         function read() {
           return {
             motion: queries.reduced.matches ? 'reduced' : 'full',
-            width: queries.phone.matches ? 'phone' : queries.narrow.matches ? 'narrow' : 'wide',
+            width: queries.phone.matches ? 'phone' : 'wide',
             pointer: queries.fine.matches ? 'fine' : 'coarse',
           };
         }
@@ -95,8 +94,5 @@ const ogImage = new URL(url('/og.png'), site).href;
     <div class="page">
       <slot />
     </div>
-    <script>
-      import '../enhancements/core/sections.ts';
-    </script>
   </body>
 </html>

@@ -1,10 +1,12 @@
-// The cat's controller: the only way another module (the easter egg, Epic 5) drives the cat. The cat owns
+// The cat's controller: the only way another module (the easter egg, Epic 5) drives a cat. The cat owns
 // its poses and its purr sound; this file imports neither, so a module that imports it pulls in nothing of
 // them. cat.ts registers itself here; with no cat (the flag off, or its init failed) `acquire()` is null.
 //
-// While a handle is held the cat's own scroll-driven behaviour pauses: no hops, no pinning, no curl on the
-// demo's final beat, no eyes following the cursor. `release()` puts the cat back on the current section's
-// card at rest, with no hop.
+// `acquire()` takes the cat on the page that was petted last, or else the one nearest the middle of the
+// window. `acquire({ at })` renders an extra cat (curled) in an element of the caller's, with its own
+// button, and `release()` removes it. While a handle is held its cat's idle motion (blink, pupils) pauses
+// and a pet only tells the listeners: the holder decides what it does.
+import type { CatPlace } from './markup.ts';
 import type { PoseName } from './poses.ts';
 
 export type CatHandle = {
@@ -14,7 +16,9 @@ export type CatHandle = {
   purr(): void;
   release(): void;
 };
-export type CatDriver = { acquire(): CatHandle | null };
+// `at` must be a positioning context (the cat sits on its top edge); a static one is made relative until release.
+export type CatOptions = { at: HTMLElement; place?: CatPlace };
+export type CatDriver = { acquire(options?: CatOptions): CatHandle | null };
 
 let driver: CatDriver | null = null;
 const listeners = new Set<() => void>();
@@ -33,13 +37,13 @@ function announcePet() {
   }
 }
 
-// Null when there is no cat, or something already holds it, and null until the cat has registered itself
-// (at its own script's start): ask for it when it is needed (on the first pet, say), not at load.
-function acquire(): CatHandle | null {
-  return driver?.acquire() ?? null;
+// Null when there is no cat, or a plain acquire() finds it already held, and null until the cat has
+// registered itself (at its own script's start): ask for it when it is needed (on the first pet, say), not at load.
+function acquire(options?: CatOptions): CatHandle | null {
+  return driver?.acquire(options) ?? null;
 }
 
-// Called on each activation of the "Pet the cat" button. Returns a function that stops listening.
+// Called on each activation of any "Pet the cat" button. Returns a function that stops listening.
 function onPet(listener: () => void): () => void {
   // Each registration is its own entry, so adding the same function twice and removing one leaves one.
   const entry = () => listener();

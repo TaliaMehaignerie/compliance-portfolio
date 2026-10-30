@@ -5,7 +5,7 @@ import Cat from 'flourish:cat';
 const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern'];
 ---
 
-<section class="summary" data-section="summary" data-card>
+<section class="summary" data-section="summary">
   <p class="summary__eyebrow">Portfolio</p>
   <h1 class="summary__name">{contact.name}</h1>
   <p class="summary__lede">
@@ -15,7 +15,7 @@ const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management In
   <ul class="summary__chips" role="list">
     {chips.map((chip) => <li>{chip}</li>)}
   </ul>
-  <Cat place="summary" />
+  <Cat pose="loaf" place="card" />
 </section>
 
 <style>

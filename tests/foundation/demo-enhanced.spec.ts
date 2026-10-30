@@ -198,7 +198,7 @@ test.describe('the built demo', () => {
 
   test('a line-mode wheel notch (Firefox) and a sideways trackpad swipe step the demo too', async ({ page }) => {
     await enhanced(page);
-    const wheel = (init: WheelEventInit) =>
+    const wheel = (init: { deltaX?: number; deltaY?: number; deltaMode?: number }) =>
       page.locator('[data-demo-stage] .demo__stage-shot').evaluate((el, i) => el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...i })), init);
     await wheel({ deltaY: 3, deltaMode: 1 });
     await expect.poll(() => currentIndex(page)).toBe(1);

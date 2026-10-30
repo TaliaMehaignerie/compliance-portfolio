@@ -47,16 +47,16 @@ test('the default build has the cat on both pages only when the flag is on', () 
   for (const page of pages) expect(page.text.includes('data-cat-root'), page.path).toBe(exported.cat);
 });
 
-test('the default build carries the cat bundle and its motion chunk only when the flag is on, and the all-flags-off build neither', () => {
+test('the default build carries the cat bundle only when the flag is on, and the all-flags-off build neither', () => {
   const chunk = (dir: string, pattern: RegExp) => filesIn(dir).filter((file) => pattern.test(file));
-  // The cat's script and the motion module it loads on demand (named for the files they come from).
+  // The cat's script (named for the file it comes from); the motion module of Epic 4 is gone from both builds.
   const catScript = /(^|\/)Cat\.astro_astro_type_script[^/]*\.js$/;
   const motionChunk = /(^|\/)motion\.[^/]*\.js$/;
   expect(chunk(targets.default.dir, catScript).length > 0).toBe(exported.cat);
-  expect(chunk(targets.default.dir, motionChunk).length > 0).toBe(exported.cat);
+  expect(chunk(targets.default.dir, motionChunk)).toEqual([]);
   expect(chunk(targets.flagsOff.dir, catScript)).toEqual([]);
   expect(chunk(targets.flagsOff.dir, motionChunk)).toEqual([]);
-  // Story 4.4: the purr module, its clip and the controller (its own chunk, shared with the easter egg's script).
+  // The purr module, its clip and the controller (its own chunk, shared with the easter egg's script).
   for (const pattern of [/(^|\/)purr\.[^/]*\.js$/, /(^|\/)purr\.[^/]*\.mp3$/, /(^|\/)cat-controller\.[^/]*\.js$/]) {
     expect(chunk(targets.default.dir, pattern).length > 0, String(pattern)).toBe(exported.cat);
     expect(chunk(targets.flagsOff.dir, pattern), String(pattern)).toEqual([]);

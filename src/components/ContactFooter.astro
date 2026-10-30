@@ -6,11 +6,12 @@ import { contact } from '../config/contact.ts';
 import { sortByStage } from '../config/projects-order.ts';
 import { url } from '../config/url.ts';
 import ExternalLink from './ExternalLink.astro';
+import Cat from 'flourish:cat';
 
 const projects = sortByStage((await getCollection('projects')).map((entry) => entry.data));
 ---
 
-<footer id="contact" class="footer" data-section="contact" data-card>
+<footer id="contact" class="footer" data-section="contact">
   <h2 class="footer__title">Contact</h2>
   <p class="footer__text">If you'd like to talk about a role or any of these projects, email is the best way to reach me.</p>
   <nav class="footer__links" aria-label="Contact">
@@ -22,10 +23,13 @@ const projects = sortByStage((await getCollection('projects')).map((entry) => en
     {projects.map((project) => <a href={url(`/#${project.anchor}`)}>{project.stage}: {project.title}</a>)}
   </nav>
   <p class="footer__fine">No tracking, cookies, or forms on this site.</p>
+  <Cat pose="curled" place="card" />
 </footer>
 
 <style>
   .footer {
+    /* The cat sits on this card's top edge. */
+    position: relative;
     margin: var(--section-gap) 0;
     padding: 22px 26px;
     background: var(--color-surface);

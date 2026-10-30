@@ -2,14 +2,14 @@ import { test, expect, type Page } from '@playwright/test';
 import { cat } from '../../src/config/flags.ts';
 import { listPages } from './lib/files.ts';
 import { collectBlockers, overlapProblems, type Box } from './lib/overlap.ts';
-import { ancestorChain, ancestorProblems, stickyShifts } from './lib/sticky.ts';
+import { ancestorChain, ancestorProblems } from './lib/sticky.ts';
 import { pageUrl, targets } from './lib/targets.ts';
 
-// The cat follows the reader down both pages. At each sampled scroll position its painted box must cover
-// no text, button, link or `data-avoid` region, and at wide width it must stay put while it is pinned.
-// It is checked twice: under reduced motion, where it is always the static pose and its edge, pin and
-// feet can be read exactly, and under full motion, where each position is sampled once the cat has
-// finished moving there (the poses differ, so only what it must never do is checked).
+// Every card has its own still cat. At each sampled scroll position every cat's painted box must cover no
+// text, button, link or `data-avoid` region and stay inside the window; each stands with its feet on its
+// card's top edge, and none of them moves as the page scrolls. It is checked under reduced motion, where
+// the art is exactly the static one, and under full motion, where the blink and the pupils are the only
+// things that move and the art must still never leave its card edge.
 test.skip(!cat, 'the cat flag is off: there is no cat to check');
 
 const widths = [
@@ -17,38 +17,26 @@ const widths = [
   { name: 'narrow', width: 900, height: 800 },
   { name: 'phone', width: 390, height: 800 },
 ];
-// Evenly spaced from the top to the very end, which is where the cat reaches the footer.
+// Evenly spaced from the top to the very end.
 const fractions = Array.from({ length: 21 }, (_, i) => i / 20);
 
-type Sample = { fraction: number; art: Box; hostTop: number; pinned: boolean; section: string | null; pinTop: number; rideSize: number; viewport: number };
+type Sample = { fraction: number; cats: { art: Box; hostTop: number; pose: string | null }[]; viewport: number };
 
-async function sample(page: Page, fraction: number, settle: boolean): Promise<Sample> {
+async function sample(page: Page, fraction: number): Promise<Sample> {
   const top = await page.evaluate((f) => Math.round(Math.max(0, document.documentElement.scrollHeight - innerHeight) * f), fraction);
   await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  // The cat is on the current section's card and has stopped moving.
-  if (settle) {
-    await page.waitForFunction(
-      () => {
-        const root = document.querySelector('[data-cat-root]')!;
-        return !root.hasAttribute('data-cat-moving') && root.getAttribute('data-cat-perch') === document.documentElement.getAttribute('data-current-section');
-      },
-      undefined,
-      { timeout: 8000 },
-    );
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  }
   return page.evaluate((f) => {
-    const root = document.querySelector<HTMLElement>('[data-cat-root]')!;
-    const r = root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect();
     return {
       fraction: f,
-      art: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
-      hostTop: root.parentElement!.getBoundingClientRect().top,
-      pinned: root.hasAttribute('data-cat-pinned'),
-      section: document.documentElement.getAttribute('data-current-section'),
-      pinTop: parseFloat(getComputedStyle(root).getPropertyValue('--cat-pin-top')),
-      rideSize: parseFloat(getComputedStyle(root).getPropertyValue('--cat-ride-size')),
+      cats: [...document.querySelectorAll<HTMLElement>('[data-cat-root]')].map((root) => {
+        const r = root.querySelector('[data-cat-pose-art]')!.getBoundingClientRect();
+        return {
+          art: { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
+          hostTop: root.parentElement!.getBoundingClientRect().top,
+          pose: root.getAttribute('data-cat-pose'),
+        };
+      }),
       viewport: document.documentElement.clientWidth,
     };
   }, fraction);
@@ -62,47 +50,32 @@ const modes = [
 for (const { route } of listPages(targets.default.dir)) {
   for (const { mode, options } of modes) {
     for (const { name, width, height } of widths) {
-      const exact = mode === 'reduced motion';
-      test(`the cat covers nothing and stays put while pinned: /${route} at ${name} width, ${mode}`, async ({ browser }) => {
+      test(`the cats cover nothing and keep their cards' edges: /${route} at ${name} width, ${mode}`, async ({ browser }) => {
         const context = await browser.newContext({ viewport: { width, height }, ...options });
         const page = await context.newPage();
         await page.goto(pageUrl(targets.default, route), { waitUntil: 'networkidle' });
-        expect(await page.evaluate(() => document.documentElement.getAttribute('data-width'))).toBe(name);
+        expect(await page.evaluate(() => document.documentElement.getAttribute('data-width'))).toBe(width <= 560 ? 'phone' : 'wide');
 
         const problems: string[] = [];
-        const pinned: Sample[] = [];
-        const sections: string[] = [];
+        let poses: (string | null)[] = [];
         for (const fraction of fractions) {
-          const s = await sample(page, fraction, !exact);
+          const s = await sample(page, fraction);
           const where = `at ${Math.round(fraction * 100)}% of the page`;
-          for (const p of overlapProblems(s.art, await collectBlockers(page))) problems.push(`${where}: ${p}`);
-          if (s.art.left < 0 || s.art.right > s.viewport) problems.push(`${where}: the cat is outside the window`);
-          for (const p of ancestorProblems(await ancestorChain(page, '[data-cat-root]'))) problems.push(`${where}: ${p}`);
-          if (s.pinned) pinned.push(s);
-          else if (exact && Math.abs(s.art.bottom - s.hostTop) > 3) problems.push(`${where}: riding, but its feet are not on the card's top edge`);
-          // At wide width it pins exactly when riding would put it above the pin line, and not otherwise.
-          if (exact && name === 'wide' && s.pinned !== s.hostTop - s.rideSize < s.pinTop) problems.push(`${where}: pinned is ${s.pinned} with its card's top at ${Math.round(s.hostTop)}px`);
-          if (s.section && sections.at(-1) !== s.section) sections.push(s.section);
-        }
-        expect(problems).toEqual([]);
-        expect(sections.length, 'the cat visits more than one section').toBeGreaterThan(2);
-
-        if (name === 'wide') {
-          // It pins on both pages, and (in the static pose) while pinned its top does not move as the page does.
-          expect(pinned.length, 'samples with the cat pinned').toBeGreaterThan(1);
-          if (exact) {
-            expect(
-              stickyShifts(
-                pinned.map((s) => s.art.top),
-                pinned[0]!.pinTop,
-                1,
-                'the pinned cat',
-              ),
-            ).toEqual([]);
+          const blockers = await collectBlockers(page);
+          poses = s.cats.map((c) => c.pose);
+          for (const [i, c] of s.cats.entries()) {
+            for (const p of overlapProblems(c.art, blockers)) problems.push(`${where}: cat ${i + 1} (${c.pose}): ${p}`);
+            if (c.art.left < 0 || c.art.right > s.viewport) problems.push(`${where}: cat ${i + 1} (${c.pose}) is outside the window`);
+            if (Math.abs(c.art.bottom - c.hostTop) > 3 && c.pose !== 'paw') problems.push(`${where}: cat ${i + 1} (${c.pose}) has its feet off its card's top edge`);
           }
-        } else {
-          expect(pinned, 'no pinning below the wide width').toEqual([]);
         }
+        for (const p of ancestorProblems(await ancestorChain(page, '[data-cat-root]'))) problems.push(p);
+        expect(problems).toEqual([]);
+        // One cat to a card, none sharing a pose.
+        expect(poses.length, 'cats on the page').toBeGreaterThanOrEqual(3);
+        expect(new Set(poses).size, 'distinct poses').toBe(poses.length);
+        // Nothing is pinned or following any more.
+        expect(await page.locator('[data-cat-pinned], [data-cat-perch], [data-cat-moving]').count()).toBe(0);
         await context.close();
       });
     }

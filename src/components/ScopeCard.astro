@@ -4,21 +4,25 @@
 import type { Project } from '../config/projects-schema.ts';
 import { splitTerms, type Glossary } from '../config/term-markup.ts';
 import Term from './Term.astro';
+import Cat from 'flourish:cat';
+import type { PoseName } from '../enhancements/cat/poses.ts';
 
 interface Props {
   project: Extract<Project, { status: 'in-progress' }>;
   glossary: Glossary;
   // The section's own seen set: a term is a toggletip only at its first use in the section.
   seen: Set<string>;
+  // The cat on this card's top edge.
+  pose: PoseName;
 }
 
-const { project, glossary, seen } = Astro.props;
+const { project, glossary, seen, pose } = Astro.props;
 // Split in reading order, so the first marker in the card is the one that becomes a toggletip.
 const goal = splitTerms(project.goal, glossary, seen);
 const planned = project.planned.map((item) => splitTerms(item, glossary, seen));
 ---
 
-<div class="scope" data-card>
+<div class="scope">
   <dl class="scope__list">
     <dt>Stage</dt>
     <dd>{project.stage}</dd>
@@ -36,10 +40,13 @@ const planned = project.planned.map((item) => splitTerms(item, glossary, seen));
     </dd>
   </dl>
   <p class="scope__note">Not built yet. I'll replace this card with the finished project when it is done.</p>
+  <Cat pose={pose} place="card" />
 </div>
 
 <style>
   .scope {
+    /* The cat sits on this card's top edge. */
+    position: relative;
     background: var(--color-surface);
     border-top: 1px solid var(--color-card-edge);
     border-radius: var(--radius-2xl);

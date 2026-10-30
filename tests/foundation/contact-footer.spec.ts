@@ -41,7 +41,7 @@ for (const route of ['/', '/about/']) {
       }
 
       await expect(footer.locator('.footer__fine')).toHaveText('No tracking, cookies, or forms on this site.');
-      await expect(footer.locator('form, input, button')).toHaveCount(0);
+      await expect(footer.locator('form, input, button:not([data-cat-button])')).toHaveCount(0);
     });
 
     test('raised card: shelf edge, 22px 26px padding, ends the page after the main content', async ({ page }) => {

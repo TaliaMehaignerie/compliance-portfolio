@@ -53,12 +53,12 @@ test.describe('project sections', () => {
       await expect(section.locator('.scope__note')).toHaveText(
         "Not built yet. I'll replace this card with the finished project when it is done.",
       );
-      await expect(section.locator('img, picture, svg, details, a')).toHaveCount(0);
-      // The only controls are toggletips for marked jargon; each is a plain button.
+      await expect(section.locator('img, picture, svg:not([data-cat-art]), details, a')).toHaveCount(0);
+      // The only controls are toggletips for marked jargon, each a plain button, and the cat's own button.
       // A term repeated in one section is a toggletip only the first time, so count distinct ids.
       const ids = [...[data.goal, ...data.planned].join(' ').matchAll(/\[\[(?:[^\]|]*\|)?([^\]|]+)\]\]/g)].map((m) => m[1]!.trim());
-      await expect(section.locator('button')).toHaveCount(new Set(ids).size);
-      await expect(section.locator('button:not([popovertarget])')).toHaveCount(0);
+      await expect(section.locator('button:not([data-cat-button])')).toHaveCount(new Set(ids).size);
+      await expect(section.locator('button:not([popovertarget]):not([data-cat-button])')).toHaveCount(0);
       await expect(section).not.toContainText(/\bAI\b/);
     }
   });

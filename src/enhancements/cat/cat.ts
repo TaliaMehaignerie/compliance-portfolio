@@ -1,317 +1,354 @@
-// Moves the cat to the card of the section the reader is in, and, at wide width, pins it in the right
-// gutter once its card has scrolled up to the top. It reads the gate's `data-width` (the one gate value
-// that changes where the cat goes; motion mode only decides whether motion.ts runs) and the
-// section observer's `data-current-section` first, then follows pf:motion:change and
-// pf:sections:current-change, so neither the media queries nor the section decision is made twice. It writes only `data-cat-*`
-// attributes on the cat itself. Placement never animates. Under full motion above phone width it also
-// loads motion.ts (poses, hops, the moth, the curl, the idle cat) and hands it each move between cards;
-// under reduced motion or on a phone the cat simply appears on the new card in the static pose.
+// The cats' script. Every cat is server-rendered on its own card in its own pose and stays there, so
+// with JS off, under reduced motion and on a phone this file adds one thing only: a "Pet the cat" button
+// on each cat. Under full motion above phone width the cats also idle, and nothing else moves: each blinks
+// every few seconds on its own timing (CSS, from the custom properties set here) and, on a fine pointer,
+// the pupils follow the cursor by at most a drawing unit or so. A hidden tab pauses the blink.
 //
-// Placement (the sizes and offsets are CSS, in Cat.astro; this reads the two it needs):
-//   wide    rides its card's top edge; pinned (data-cat-pinned) once riding would put it above the pin line
-//   narrow  rides each card's top edge and scrolls away with it
-//   phone   the same, smaller, tucked in at the card's top-right corner
-// If anything goes wrong the cat goes back to the card it was rendered on, unpinned.
+// It reads the gate's `data-motion`, `data-width` (`phone` or `wide`) and `data-pointer` and follows
+// pf:motion:change, so the media queries are not asked twice. It writes only `data-cat-*` attributes and
+// custom properties on the cats and their buttons.
 //
-// It also adds the one "Pet the cat" button (the only control; the artwork stays aria-hidden), which makes
-// the cat purr for about two seconds (purr.ts, loaded on the first pet) and tells the controller's
-// listeners. The controller (controller.ts) is how another module, the easter egg, takes the cat over:
-// while it is held the cat's own scroll-driven behaviour pauses, and releasing puts it back at rest.
-import { motionChangeEvent, sectionChangeEvent } from '../events.ts';
-import { controller, type CatHandle } from './controller.ts';
-import type { Motion } from './motion.ts';
+// Tab order: every cat has a button, but only the cat nearest the window's middle is in the tab order and
+// exposed to assistive technology (the others are `tabindex="-1"` and `aria-hidden`, still clickable); the
+// choice follows the scroll and never changes while a cat's button has focus.
+//
+// A pet makes that cat purr for about two seconds (purr.ts, loaded on the first pet), then it goes back to
+// its pose, and tells the controller's listeners. The controller (controller.ts) is how another module,
+// the easter egg, takes a cat over (`acquire()`) or puts an extra one in an element (`acquire({ at })`).
+// If anything goes wrong the cats stay as rendered and no button is left.
+import { motionChangeEvent } from '../events.ts';
+import { controller, type CatHandle, type CatOptions } from './controller.ts';
+import { catMarkup } from './markup.ts';
+import type { PoseName } from './poses.ts';
 
 const rootSelector = '[data-cat-root]';
-const pinnedAttribute = 'data-cat-pinned';
-const perchAttribute = 'data-cat-perch';
+const aliveAttribute = 'data-cat-alive';
+const heldAttribute = 'data-cat-held';
+const pausedAttribute = 'data-cat-paused';
+// How far the pupils may move from the middle of the eye, in drawing units, and how far away the cursor
+// has to be for them to reach that.
+const lookReach = 1.3;
+const lookDistance = 160;
+
+type Cat = {
+  root: HTMLElement;
+  button: HTMLButtonElement;
+  // An extra cat the controller rendered (not in the tab-order choice; removed on release).
+  extra: boolean;
+  held: CatHandle | null;
+  // The pose a holder took the cat from, put back on release.
+  rest: PoseName | null;
+  // An extra cat's host and the inline position it had, if it was made relative.
+  host?: HTMLElement;
+  hostPosition?: string;
+};
 
 function init() {
-  const root = document.querySelector<HTMLElement>(rootSelector);
+  const roots = [...document.querySelectorAll<HTMLElement>(rootSelector)];
   // No hook, nothing to do.
-  if (!root) return;
+  if (roots.length === 0) return;
   const html = document.documentElement;
-  const home = root.parentElement;
-  if (!home) return;
-  const sections = [...document.querySelectorAll<HTMLElement>('[data-section]')];
-
-  // A section's card is the section itself or the element inside it that carries `data-card`; a section
-  // with none (open text) shares the nearest earlier card.
-  const cardOf = (section: HTMLElement) => (section.matches('[data-card]') ? section : section.querySelector<HTMLElement>('[data-card]'));
-  function perchFor(id: string): HTMLElement | null {
-    for (let i = sections.findIndex((s) => s.getAttribute('data-section') === id); i >= 0; i--) {
-      const card = cardOf(sections[i]!);
-      if (card) return card;
-    }
-    return null;
-  }
-
-  let card: HTMLElement | null = null;
-  let lastId: string | null = null;
-  let motion: Motion | null = null;
-  let loading = false;
-  // Once the module has failed to load, or the cat has given up, motion is not tried again.
-  let failed = false;
-  let gaveUp = false;
-  // The handle the controller has given out, if any, and what the purr is while it is loaded.
-  let held: CatHandle | null = null;
+  const cats: Cat[] = [];
   let purrModule: typeof import('./purr.ts') | null = null;
-  let button: HTMLButtonElement | null = null;
-  let frame = 0;
-  let following = false;
-  let observer: ResizeObserver | undefined;
+  let lastPetted: Cat | null = null;
+  let plainHeld: Cat | null = null;
+  let gaveUp = false;
+  let pointer: { x: number; y: number } | null = null;
+  let lookFrame = 0;
+  let roveFrame = 0;
 
-  // The two numbers the CSS owns: the riding cat's height and the pin line below the viewport top.
-  const px = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)) || 0;
+  const animated = () => html.getAttribute('data-motion') === 'full' && html.getAttribute('data-width') !== 'phone';
+  const alive = (cat: Cat) => cats.includes(cat);
 
-  function updatePin() {
-    frame = 0;
-    if (!card) return;
-    // Judged by the card, not the cat, so the switch cannot flicker: the cat is pinned once riding on
-    // this card would put its top above the pin line.
-    const pinned = html.getAttribute('data-width') === 'wide' && card.getBoundingClientRect().top - px('--cat-ride-size') < px('--cat-pin-top');
-    root!.toggleAttribute(pinnedAttribute, pinned);
+  // ---- idle: blink and pupils ----
+  function applyIdle() {
+    const on = animated();
+    for (const { root } of cats) {
+      if (on) {
+        if (!root.hasAttribute(aliveAttribute)) {
+          // Each cat blinks on its own timing: its own period, and a start somewhere inside it.
+          const every = 4.5 + Math.random() * 3.5;
+          root.style.setProperty('--cat-blink-every', `${every.toFixed(2)}s`);
+          root.style.setProperty('--cat-blink-delay', `${(-Math.random() * every).toFixed(2)}s`);
+          root.setAttribute(aliveAttribute, '');
+        }
+      } else {
+        root.removeAttribute(aliveAttribute);
+        for (const name of ['--cat-blink-every', '--cat-blink-delay', '--cat-look-x', '--cat-look-y']) root.style.removeProperty(name);
+      }
+    }
   }
-  const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(updatePin);
+
+  function setLook(root: HTMLElement, x: number, y: number) {
+    root.style.setProperty('--cat-look-x', x.toFixed(2));
+    root.style.setProperty('--cat-look-y', y.toFixed(2));
+  }
+
+  function look() {
+    lookFrame = 0;
+    if (!animated() || html.getAttribute('data-pointer') !== 'fine') return;
+    for (const { root, held } of cats) {
+      if (held || root.hasAttribute('data-cat-purring')) continue;
+      const eyes = root.querySelector('[data-cat-eyes]');
+      if (!eyes) continue;
+      if (!pointer) {
+        setLook(root, 0, 0);
+        continue;
+      }
+      const box = eyes.getBoundingClientRect();
+      const dx = pointer.x - (box.left + box.right) / 2;
+      const dy = pointer.y - (box.top + box.bottom) / 2;
+      const distance = Math.hypot(dx, dy) || 1;
+      const reach = lookReach * Math.min(1, distance / lookDistance);
+      setLook(root, (dx / distance) * reach, (dy / distance) * reach);
+    }
+  }
+  const scheduleLook = () => {
+    if (!lookFrame) lookFrame = requestAnimationFrame(look);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    scheduleLook();
+  };
+  const onPointerLeave = () => {
+    pointer = null;
+    scheduleLook();
   };
 
-  function place() {
-    const id = html.getAttribute('data-current-section');
-    // The section observer has not answered yet; the cat stays where it was rendered.
-    if (!id) return;
-    const next = perchFor(id);
-    if (!next) throw new Error(`no card for section "${id}"`);
-    const previous = card;
-    // A purr ends when the cat moves to another card.
-    if (previous !== next) purrModule?.end(root!);
-    const from = lastId === null ? -1 : indexOf(lastId);
-    // A hop is only for a move to another card, and the cat's start has to be read before it is moved.
-    const hops = motion && previous && previous !== next && from >= 0;
-    const snapshot = hops ? motion!.snapshot(previous) : null;
-    card = next;
-    lastId = id;
-    // Moving the cat's element drops keyboard focus from the button inside it, so it is given back.
-    const focused = !!button && document.activeElement === button;
-    if (root!.parentElement !== next) next.append(root!);
-    if (focused) button!.focus({ preventScroll: true });
-    root!.setAttribute(perchAttribute, id);
-    updatePin();
-    if (hops) motion!.transition({ from, to: indexOf(id), count: sections.length, landing: isLanding, snapshot: snapshot! });
-  }
+  // A hidden tab pauses the blink.
+  const onVisibility = () => {
+    for (const { root } of cats) root.toggleAttribute(pausedAttribute, document.hidden);
+  };
 
-  const indexOf = (id: string) => sections.findIndex((s) => s.getAttribute('data-section') === id);
-  // Landing is the page whose first section is the summary card.
-  const isLanding = sections[0]?.getAttribute('data-section') === 'summary';
-
-  // Full motion above phone width is the only mode with motion; the module is loaded then and put away
-  // (static pose back) the moment the mode ends.
-  const animated = () => html.getAttribute('data-motion') === 'full' && html.getAttribute('data-width') !== 'phone';
-  function engage() {
-    if (!animated()) {
-      motion?.stop();
-      motion = null;
-      return;
+  // ---- the one cat in the tab order ----
+  // The cat nearest the window's middle (by the middle of its box), leaving out the controller's extra cats.
+  const nearestPlain = () => {
+    const middle = innerHeight / 2;
+    let nearest: Cat | null = null;
+    let best = Infinity;
+    for (const cat of cats) {
+      if (cat.extra) continue;
+      const box = cat.root.getBoundingClientRect();
+      const distance = Math.abs((box.top + box.bottom) / 2 - middle);
+      if (distance < best) {
+        best = distance;
+        nearest = cat;
+      }
     }
-    if (motion || loading || failed || gaveUp) return;
-    loading = true;
-    import('./motion.ts')
-      .then((module) => {
-        loading = false;
-        const id = html.getAttribute('data-current-section');
-        // Held: the holder has the cat; motion starts when it is released.
-        if (gaveUp || held || !animated() || motion || !id) return;
-        const next = module.createMotion(root!);
-        motion = next;
-        try {
-          next.start(indexOf(id), isLanding, sections.length);
-        } catch {
-          next.stop();
-          motion = null;
-          failed = true;
-        }
-      })
-      .catch(() => {
-        // The static pose stays.
-        loading = false;
-        failed = true;
-      });
-  }
+    return nearest;
+  };
 
-  function follow() {
-    if (following) return;
-    following = true;
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule);
-    // The page can change height without a scroll or a resize (the AI note opening, fonts arriving).
-    if ('ResizeObserver' in window) {
-      observer = new ResizeObserver(schedule);
-      observer.observe(document.body);
+  function rove() {
+    roveFrame = 0;
+    // Never while a cat's button has focus: the choice would move the focus away from under the reader.
+    if (cats.some((cat) => document.activeElement === cat.button)) return;
+    const nearest = nearestPlain();
+    for (const cat of cats) {
+      if (cat.extra) continue;
+      const chosen = cat === nearest;
+      if (chosen) {
+        cat.button.removeAttribute('tabindex');
+        cat.button.removeAttribute('aria-hidden');
+      } else {
+        cat.button.tabIndex = -1;
+        cat.button.setAttribute('aria-hidden', 'true');
+      }
     }
   }
-
-  function unfollow() {
-    if (!following) return;
-    following = false;
-    window.removeEventListener('scroll', schedule);
-    window.removeEventListener('resize', schedule);
-    observer?.disconnect();
-    observer = undefined;
-    if (frame) cancelAnimationFrame(frame);
-    frame = 0;
-  }
-
-  function sync() {
-    // Only the wide width pins, so only it needs to watch the scroll.
-    if (html.getAttribute('data-width') === 'wide') follow();
-    else unfollow();
-    place();
-    engage();
-  }
-
-  // ---- petting and the controller ----
-  function doPurr(by: CatHandle | null = null) {
-    // A hop or a curl is cut short first, so the purr starts from a settled pose.
-    motion?.interrupt();
+  const scheduleRove = () => {
+    if (!roveFrame) roveFrame = requestAnimationFrame(rove);
+  };
+  // ---- petting ----
+  function doPurr(cat: Cat, by: CatHandle | null = null) {
     if (purrModule) {
-      purrModule.pet(root!);
+      purrModule.pet(cat.root);
       return;
     }
-    const at = lastId;
     import('./purr.ts')
       .then((module) => {
         purrModule = module;
-        // The pet was a moment ago: if the cat has since been taken by another module, or has moved on to
-        // another section, it is not purring.
-        if (!gaveUp && (held === by) && lastId === at) module.pet(root!);
+        // The pet was a moment ago: if the cat has since been taken by another module, or removed, it is not purring.
+        if (!gaveUp && alive(cat) && cat.held === by) module.pet(cat.root);
       })
       .catch(() => {
         // The cat just does not purr.
       });
   }
 
-  function onButton() {
+  function onButton(cat: Cat) {
+    lastPetted = cat;
     controller.announcePet();
-    // Whoever holds the cat decides what a pet does to it.
-    if (!held) doPurr();
+    // Whoever holds a cat decides what a pet does to it.
+    if (!cat.held) doPurr(cat);
   }
 
-  function acquire(): CatHandle | null {
-    if (held || gaveUp) return null;
-    purrModule?.end(root!);
-    motion?.hold(true);
-    unfollow();
+  function attachButton(cat: Cat) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.setAttribute('data-cat-button', '');
+    el.setAttribute('aria-label', 'Pet the cat');
+    el.addEventListener('click', () => onButton(cat));
+    cat.root.append(el);
+    cat.button = el;
+  }
+
+  function addCat(root: HTMLElement, extra: boolean): Cat {
+    const cat = { root, button: null as unknown as HTMLButtonElement, extra, held: null, rest: null } as Cat;
+    attachButton(cat);
+    cats.push(cat);
+    return cat;
+  }
+
+  // ---- the controller ----
+  function handleFor(cat: Cat, onRelease: () => void): CatHandle {
+    const live = () => !gaveUp && alive(cat) && cat.held === handle;
     const handle: CatHandle = {
       pose(name) {
         import('./pose.ts')
           .then((module) => {
-            if (held !== handle) return;
+            if (!live()) return;
             // The holder's pose replaces a purr, which would otherwise put the old pose back over it.
-            purrModule?.end(root!);
-            module.showPose(root!, name);
+            purrModule?.end(cat.root);
+            module.showPose(cat.root, name);
           })
           .catch(() => {
             // The pose stays as it was.
           });
       },
       look(x, y) {
-        if (held !== handle || !Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (!live() || !Number.isFinite(x) || !Number.isFinite(y)) return;
         // The pupils stay inside the iris, which is a little over 1.3 drawing units of travel.
-        const reach = Math.min(1, 1.3 / (Math.hypot(x, y) || 1));
-        root!.style.setProperty('--cat-look-x', (x * reach).toFixed(2));
-        root!.style.setProperty('--cat-look-y', (y * reach).toFixed(2));
+        const reach = Math.min(1, lookReach / (Math.hypot(x, y) || 1));
+        setLook(cat.root, x * reach, y * reach);
       },
       purr() {
-        if (held === handle) doPurr(handle);
+        if (live()) doPurr(cat, handle);
       },
       release() {
-        if (held !== handle) return;
-        held = null;
-        purrModule?.end(root!);
-        root!.style.removeProperty('--cat-look-x');
-        root!.style.removeProperty('--cat-look-y');
-        motion?.hold(false);
-        const id = html.getAttribute('data-current-section');
-        if (motion && id) motion.rest(indexOf(id), isLanding, sections.length);
-        else void import('./pose.ts').then((module) => module.showPose(root!, 'static'));
-        // Back on the current section's card, with no hop: there is no section it came from.
-        lastId = null;
-        guarded();
+        if (!live()) return;
+        cat.held = null;
+        purrModule?.end(cat.root);
+        onRelease();
       },
     };
-    held = handle;
     return handle;
   }
 
-  function attachButton() {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.setAttribute('data-cat-button', '');
-    el.setAttribute('aria-label', 'Pet the cat');
-    el.addEventListener('click', onButton);
-    root!.append(el);
-    button = el;
-    controller.registerCat({ acquire });
-  }
-  function detachButton() {
-    button?.remove();
-    button = null;
-    controller.registerCat(null);
+  function acquirePlain(): CatHandle | null {
+    if (plainHeld || gaveUp) return null;
+    const cat = lastPetted && !lastPetted.extra && alive(lastPetted) ? lastPetted : nearestPlain();
+    if (!cat) return null;
+    purrModule?.end(cat.root);
+    plainHeld = cat;
+    cat.rest = cat.root.getAttribute('data-cat-pose') as PoseName | null;
+    cat.root.setAttribute(heldAttribute, '');
+    const handle = handleFor(cat, () => {
+      plainHeld = null;
+      cat.root.removeAttribute(heldAttribute);
+      cat.root.style.removeProperty('--cat-look-x');
+      cat.root.style.removeProperty('--cat-look-y');
+      // Back in the pose it was taken in.
+      const rest = cat.rest;
+      cat.rest = null;
+      if (rest && cat.root.getAttribute('data-cat-pose') !== rest) {
+        void import('./pose.ts').then((module) => module.showPose(cat.root, rest)).catch(() => undefined);
+      }
+    });
+    cat.held = handle;
+    return handle;
   }
 
+  function acquireAt({ at, place = 'card' }: CatOptions): CatHandle | null {
+    if (gaveUp || !(at instanceof HTMLElement)) return null;
+    const template = document.createElement('template');
+    template.innerHTML = catMarkup('curled', place, !document.getElementById('cat-grain'));
+    const root = template.content.firstElementChild as HTMLElement | null;
+    if (!root) return null;
+    const hostPosition = at.style.position;
+    if (getComputedStyle(at).position === 'static') at.style.position = 'relative';
+    at.append(root);
+    const cat = addCat(root, true);
+    cat.host = at;
+    cat.hostPosition = hostPosition;
+    root.setAttribute(heldAttribute, '');
+    root.toggleAttribute(pausedAttribute, document.hidden);
+    applyIdle();
+    const handle = handleFor(cat, () => {
+      cats.splice(cats.indexOf(cat), 1);
+      if (lastPetted === cat) lastPetted = null;
+      root.remove();
+      at.style.position = cat.hostPosition ?? '';
+    });
+    cat.held = handle;
+    return handle;
+  }
+
+  function acquire(options?: CatOptions): CatHandle | null {
+    return options ? acquireAt(options) : acquirePlain();
+  }
+
+  // ---- giving up ----
   function giveUp() {
     gaveUp = true;
-    // A holder's handle goes dead (its calls do nothing); the cat is the static one again.
-    if (held) {
-      held = null;
-      root!.style.removeProperty('--cat-look-x');
-      root!.style.removeProperty('--cat-look-y');
-      void import('./pose.ts').then((module) => module.showPose(root!, 'static')).catch(() => undefined);
+    for (const cat of [...cats]) {
+      purrModule?.end(cat.root);
+      cat.button.remove();
+      if (cat.extra) {
+        cat.root.remove();
+        if (cat.host) cat.host.style.position = cat.hostPosition ?? '';
+        continue;
+      }
+      for (const attribute of [aliveAttribute, heldAttribute, pausedAttribute]) cat.root.removeAttribute(attribute);
+      for (const name of ['--cat-blink-every', '--cat-blink-delay', '--cat-look-x', '--cat-look-y']) cat.root.style.removeProperty(name);
+      // A holder's pose is put back: the cat is the one it was rendered as.
+      const rest = cat.held && cat.rest;
+      if (rest) void import('./pose.ts').then((module) => module.showPose(cat.root, rest)).catch(() => undefined);
     }
-    detachButton();
-    purrModule?.end(root!);
-    unfollow();
-    motion?.stop();
-    motion = null;
+    cats.length = 0;
+    plainHeld = null;
+    lastPetted = null;
+    controller.registerCat(null);
     document.removeEventListener(motionChangeEvent, guarded);
-    document.removeEventListener(sectionChangeEvent, guarded);
-    root!.removeAttribute(pinnedAttribute);
-    root!.removeAttribute(perchAttribute);
-    home!.append(root!);
+    document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('pointermove', onPointerMove);
+    document.documentElement.removeEventListener('pointerleave', onPointerLeave);
+    window.removeEventListener('scroll', scheduleRove);
+    window.removeEventListener('resize', scheduleRove);
+    document.removeEventListener('focusout', scheduleRove);
+    if (lookFrame) cancelAnimationFrame(lookFrame);
+    if (roveFrame) cancelAnimationFrame(roveFrame);
   }
   function guarded() {
-    // While another module holds the cat, nothing here moves it; but a mode that ends still ends the motion.
-    if (held) {
-      if (!animated() && motion) {
-        motion.stop();
-        motion = null;
-      }
-      return;
-    }
     try {
-      // A purr ends on any change of section or of mode.
-      purrModule?.end(root!);
-      sync();
+      applyIdle();
+      scheduleLook();
+      rove();
     } catch {
       giveUp();
     }
   }
 
-  document.addEventListener(motionChangeEvent, guarded);
-  document.addEventListener(sectionChangeEvent, guarded);
-  guarded();
-  if (!gaveUp) {
-    try {
-      attachButton();
-    } catch {
-      // No dead button: it is taken away, and the static cat stays.
-      detachButton();
-      giveUp();
-    }
+  try {
+    for (const root of roots) addCat(root, false);
+    document.addEventListener(motionChangeEvent, guarded);
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', onPointerLeave);
+    window.addEventListener('scroll', scheduleRove, { passive: true });
+    window.addEventListener('resize', scheduleRove);
+    document.addEventListener('focusout', scheduleRove);
+    onVisibility();
+    applyIdle();
+    rove();
+    controller.registerCat({ acquire });
+  } catch {
+    // No dead button: they are taken away, and the still cats stay.
+    giveUp();
   }
 }
 
 try {
   init();
 } catch {
-  // The static cat stays on the card it was rendered on.
+  // The cats stay as they were rendered.
 }

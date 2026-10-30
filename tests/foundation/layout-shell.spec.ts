@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { phone, catPin } from '../../src/config/breakpoints.ts';
+import { phone } from '../../src/config/breakpoints.ts';
 
 const root = process.cwd();
 const motionEvent = 'pf:motion:change';
@@ -79,9 +79,8 @@ test.describe('motion gate and layout', () => {
     const cases: [number, string][] = [
       [390, 'phone'],
       [phone, 'phone'],
-      [phone + 1, 'narrow'],
-      [catPin - 1, 'narrow'],
-      [catPin, 'wide'],
+      [phone + 1, 'wide'],
+      [1060, 'wide'],
     ];
     for (const [width, expected] of cases) {
       await page.setViewportSize({ width, height: 800 });

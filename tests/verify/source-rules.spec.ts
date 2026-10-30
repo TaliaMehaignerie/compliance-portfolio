@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { phone, catPin } from '../../src/config/breakpoints.ts';
+import { phone } from '../../src/config/breakpoints.ts';
 import { toPosix, walk } from './lib/files.ts';
 import { findBadMedia, findRawColor, findRawZIndex, findRootRelative } from './lib/source-rules.ts';
 
@@ -22,6 +22,6 @@ test('no raw color or z-index outside tokens.css', () => {
 });
 
 test('every @media pixel value is a breakpoint', () => {
-  const found = nonToken.flatMap((f) => findBadMedia(f.name, f.text, [phone, catPin]));
+  const found = nonToken.flatMap((f) => findBadMedia(f.name, f.text, [phone]));
   expect(found).toEqual([]);
 });

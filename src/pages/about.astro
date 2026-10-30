@@ -45,7 +45,7 @@ const decisions = [
   <PageHeader variant="about" />
   <main>
     <section class="about-intro" data-section="about-intro">
-      <div class="about-intro__shelf" data-card>
+      <div class="about-intro__shelf">
         <div class="about-intro__photo">
           <Image
             src={photo}
@@ -55,7 +55,7 @@ const decisions = [
             loading="eager"
           />
         </div>
-        <Cat place="photo" />
+        <Cat pose="stalk" place="photo" />
       </div>
       <div class="about-intro__text">
         <h1>About me</h1>
@@ -91,7 +91,7 @@ const decisions = [
       </p>
     </section>
 
-    <section class="about-card" data-section="internship" data-card>
+    <section class="about-card" data-section="internship">
       <h2>Internship</h2>
       <p class="about-card__opening">
         <RichText glossary={glossary}
@@ -110,6 +110,7 @@ const decisions = [
           </div>
         ))
       }
+      <Cat pose="paw" place="card" />
     </section>
 
     <section class="about-section" data-section="outside-work">
@@ -215,6 +216,8 @@ const decisions = [
 
   /* The page's only card. */
   .about-card {
+    /* The cat sits on this card's top edge. */
+    position: relative;
     margin-top: 72px;
     padding: var(--card-pad-desktop);
     background: var(--color-surface);
