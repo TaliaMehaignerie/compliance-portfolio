@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cat, easterEgg } from '../../src/config/flags.ts';
 
-// Story 5.1: the pet count and the hint. With the egg flag off there is nothing to test (the all-flags-off
+// Stories 5.1 and 5.2: the pet count and the hint, and the window. With the egg flag off there is nothing to test (the all-flags-off
 // build is checked by `npm run verify`).
 test.skip(!easterEgg || !cat, 'the easter egg flag is off: there is no egg to test');
 
@@ -158,5 +158,266 @@ test.describe('the easter egg: pet count and hint', () => {
     await expect(outline(page)).not.toHaveAttribute('data-egg-hint', /.*/);
     await expect(held(page)).toHaveCount(0);
     await expect(page.locator('h1')).toBeVisible();
+  });
+});
+
+// Story 5.2: the window opens and closes.
+const room = (page: Page) => page.locator('[data-egg-window]');
+const htmlEgg = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-egg'));
+
+async function openWindow(page: Page, index = 0) {
+  for (let i = 0; i < 5; i++) await pet(page, index);
+  await expect(page.locator('html')).toHaveAttribute('data-egg', 'open');
+  await expect(page.locator('[data-egg-window][data-egg-shown]')).toHaveCount(1);
+}
+
+test.describe('the easter egg: the window', () => {
+  test('four pets do nothing more; the fifth opens a dialog window that locks scroll, makes the page inert and takes the focus', async ({ page }) => {
+    await ready(page, { width: 1280, height: 600 });
+    for (let i = 0; i < 4; i++) await pet(page, i % 3);
+    expect(await htmlEgg(page)).toBeNull();
+    await expect(room(page)).toHaveCount(0);
+    await pet(page, 2);
+    await expect(page.locator('html')).toHaveAttribute('data-egg', 'open');
+    const state = await page.evaluate(() => {
+      const win = document.querySelector<HTMLElement>('[data-egg-window]')!;
+      return {
+        role: win.getAttribute('role'),
+        modal: win.getAttribute('aria-modal'),
+        parent: win.parentElement?.tagName,
+        z: getComputedStyle(win).zIndex,
+        overflow: getComputedStyle(document.documentElement).overflow,
+        inert: [...document.body.children].filter((el) => el.hasAttribute('inert')).map((el) => el.className || el.tagName),
+        focus: document.activeElement?.textContent,
+        names: [...win.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent ?? ''),
+      };
+    });
+    expect(state.role).toBe('dialog');
+    expect(state.modal).toBe('true');
+    expect(state.parent).toBe('BODY');
+    expect(state.z).toBe('40');
+    expect(state.overflow).toBe('hidden');
+    expect(state.inert).toContain('page');
+    expect(state.focus).toContain('Close window');
+    expect(state.names).toHaveLength(2);
+    expect(state.names[0]).toContain('Close window');
+    expect(state.names[1]).toBe('Pet the cat');
+  });
+
+  test("the base cat is an extra sleeping cat in the window; the page's three stay where they are", async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await expect(page.locator('[data-cat-root]')).toHaveCount(4);
+    const base = room(page).locator('[data-cat-root]');
+    await expect(base).toHaveCount(1);
+    await expect(base).toHaveAttribute('data-cat-pose', 'curled');
+    await expect(base).toHaveAttribute('data-cat-held', '');
+    await expect(base.locator('[data-cat-button]')).toHaveAccessibleName('Pet the cat');
+    await page.waitForTimeout(900);
+    // The text ends 68px above the sill, and the cat sits on the sill's top edge.
+    const geometry = await page.evaluate(() => {
+      const sill = document.querySelector('[data-egg-sill]')!.getBoundingClientRect();
+      const opening = document.querySelector('[data-egg-opening]')!.getBoundingClientRect();
+      const cat = document.querySelector('[data-egg-window] [data-cat-root]')!.getBoundingClientRect();
+      return { clearance: Math.round(sill.top - opening.bottom), catBottom: Math.round(cat.bottom - sill.top), catTop: Math.round(cat.top - opening.bottom) };
+    });
+    expect(geometry.clearance).toBe(68);
+    expect(Math.abs(geometry.catBottom)).toBeLessThan(40);
+  });
+
+  for (const how of ['Escape', 'the Close window button']) {
+    test(`${how} closes it: same scroll spot, focus back on the pet button used, the base cat gone, the count reset`, async ({ page }) => {
+      await ready(page, { width: 1280, height: 600 });
+      await page.evaluate(() => window.scrollTo({ top: 420, behavior: 'instant' }));
+      await openWindow(page, 1);
+      // (Playwright scrolls a button into view to click it, so the spot is the one the window opened at.)
+      const before = await page.evaluate(() => window.scrollY);
+      expect(before).toBeGreaterThan(100);
+      if (how === 'Escape') await page.keyboard.press('Escape');
+      else await page.getByRole('button', { name: /Close window/ }).click();
+      await expect(page.locator('html')).not.toHaveAttribute('data-egg', /.*/);
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('visible');
+      expect(await page.evaluate(() => [...document.body.children].some((el) => el.hasAttribute('inert')))).toBe(false);
+      await expect(page.locator('[data-cat-root]')).toHaveCount(3);
+      expect(await page.evaluate(() => document.activeElement === document.querySelectorAll('[data-cat-button]')[1])).toBe(true);
+      await expect(room(page)).toBeHidden({ timeout: 2500 });
+      // The count starts again: four pets do not open it, the fifth does.
+      for (let i = 0; i < 4; i++) await pet(page, 0);
+      expect(await htmlEgg(page)).toBeNull();
+      await pet(page, 0);
+      await expect(page.locator('html')).toHaveAttribute('data-egg', 'open');
+    });
+  }
+
+  test("Esc while closed does nothing, and a pet on the base cat while open is not the page's pet", async ({ page }) => {
+    await ready(page);
+    await page.keyboard.press('Escape');
+    expect(await htmlEgg(page)).toBeNull();
+    await openWindow(page);
+    await room(page).locator('[data-cat-button]').click({ force: true });
+    await page.waitForTimeout(200);
+    await expect(page.locator('html')).toHaveAttribute('data-egg', 'open');
+    await expect(room(page).locator('[data-cat-root]')).toHaveCount(1);
+  });
+
+  test('Tab stays inside the window', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.querySelector('[data-egg-window]')!.contains(document.activeElement))).toBe(true);
+    }
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('Shift+Tab');
+      expect(await page.evaluate(() => document.querySelector('[data-egg-window]')!.contains(document.activeElement))).toBe(true);
+    }
+  });
+
+  test('scroll is locked while open and the page text is not copied', async ({ page }) => {
+    await ready(page, { width: 1280, height: 600 });
+    await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
+    await openWindow(page);
+    // (Playwright scrolls a button into view to click it, so the spot is the one the window opened at.)
+    const spot = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(640, 300);
+    await page.mouse.wheel(0, 500);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(spot);
+    const copies = await page.evaluate(() => {
+      const heading = document.querySelector('h1')!.textContent!;
+      return [...document.querySelectorAll('*')].filter((el) => el.children.length === 0 && el.textContent === heading).length;
+    });
+    expect(copies).toBe(1);
+    expect(await page.evaluate(() => document.querySelector('[data-egg-window]')!.textContent!.replace(/\s+/g, ' ').trim())).toBe('Close windowEsc');
+  });
+
+  test('everything outside the window is frozen while it is open', async ({ page }) => {
+    await ready(page);
+    expect(await page.evaluate(() => document.getAnimations().some((a) => a.playState === 'running'))).toBe(true);
+    await openWindow(page);
+    await page.waitForTimeout(900);
+    const running = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running')
+        .filter((a) => !(a.effect as KeyframeEffect | null)?.target?.closest('[data-egg-window]'))
+        .length,
+    );
+    expect(running).toBe(0);
+  });
+
+  test('full motion: the scenery is shrunk into the opening as one piece and back again on close', async ({ page }) => {
+    await ready(page);
+    await expect(page.locator('html[data-scenery-ready]')).toHaveCount(1);
+    await openWindow(page);
+    await expect(room(page)).toHaveAttribute('data-egg-mode', 'zoom');
+    await page.waitForTimeout(900);
+    const fit = await page.evaluate(() => {
+      const vars = document.documentElement.getAttribute('style');
+      const scene = document.querySelector('[data-scenery-root]')!.getBoundingClientRect();
+      const opening = document.querySelector('[data-egg-opening]')!.getBoundingClientRect();
+      return {
+        vars,
+        rects: [scene, opening].map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round)),
+        covers: scene.left <= opening.left + 1 && scene.right >= opening.right - 1 && scene.top <= opening.top + 1 && scene.bottom >= opening.bottom - 1,
+        smaller: scene.width < innerWidth,
+        transform: getComputedStyle(document.querySelector('[data-scenery-root]')!).transform,
+        pageTransform: getComputedStyle(document.querySelector('.page')!).transform,
+      };
+    });
+    expect(fit.covers, JSON.stringify(fit)).toBe(true);
+    expect(fit.smaller).toBe(true);
+    expect(fit.transform).not.toBe('none');
+    expect(fit.pageTransform).toBe('none');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-scenery-root]')!).transform)).toBe('none');
+    expect(await page.evaluate(() => document.documentElement.getAttribute('style') ?? '')).not.toContain('--view');
+  });
+
+  test('reduced motion: it cross-fades with no scaling, and once it has settled nothing moves', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await ready(page);
+    await openWindow(page);
+    await expect(room(page)).toHaveAttribute('data-egg-mode', 'fade');
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--view-transform'))).toBe('');
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.getAnimations().map((a) => a.playState))).toEqual([]);
+    const cat = room(page).locator('[data-cat-root]');
+    await expect(cat).toHaveAttribute('data-cat-pose', 'curled');
+    expect(await cat.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-egg-room]')!).transform)).toBe('none');
+  });
+
+  test('phone: it cross-fades, the frame is 8px and the text keeps its size', async ({ page }) => {
+    await ready(page, { width: 390, height: 844 });
+    const size = await page.locator('.about-section p').first().evaluate((el) => getComputedStyle(el).fontSize);
+    await openWindow(page);
+    await expect(room(page)).toHaveAttribute('data-egg-mode', 'fade');
+    expect(await page.locator('.about-section p').first().evaluate((el) => getComputedStyle(el).fontSize)).toBe(size);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-egg-opening]')!).boxShadow)).toContain('8px');
+    const box = await page.locator('[data-egg-opening]').boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(8);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 8);
+  });
+
+  test('pf:egg:change is emitted as it opens and closes', async ({ page }) => {
+    await ready(page);
+    await page.evaluate(() => {
+      const log: boolean[] = [];
+      (window as unknown as { __egg: boolean[] }).__egg = log;
+      document.addEventListener('pf:egg:change', (e) => log.push((e as CustomEvent<{ open: boolean }>).detail.open));
+    });
+    await openWindow(page);
+    await page.keyboard.press('Escape');
+    expect(await page.evaluate(() => (window as unknown as { __egg: boolean[] }).__egg)).toEqual([true, false]);
+  });
+
+  test('if opening fails the page is left as it was: nothing left over the page, clickable, no scenery change', async ({ page }) => {
+    await ready(page);
+    await page.evaluate(() => {
+      HTMLElement.prototype.focus = () => {
+        throw new Error('no focus');
+      };
+    });
+    const events = await page.evaluate(() => {
+      const log: boolean[] = [];
+      (window as unknown as { __egg: boolean[] }).__egg = log;
+      document.addEventListener('pf:egg:change', (e) => log.push((e as CustomEvent<{ open: boolean }>).detail.open));
+      return log;
+    });
+    expect(events).toEqual([]);
+    for (let i = 0; i < 5; i++) await pet(page, 0);
+    await page.waitForTimeout(300);
+    expect(await htmlEgg(page)).toBeNull();
+    expect(await page.evaluate(() => [...document.body.children].some((el) => el.hasAttribute('inert')))).toBe(false);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('visible');
+    await expect(page.locator('[data-cat-root]')).toHaveCount(3);
+    await expect(room(page)).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.getAttribute('style') ?? '')).not.toContain('--view');
+    // The page takes a click again, and the failed open told nobody it had opened.
+    expect(await page.evaluate(() => document.elementFromPoint(640, 300)?.closest('[data-egg-window]') ?? null)).toBeNull();
+    expect(await page.evaluate(() => (window as unknown as { __egg: boolean[] }).__egg)).toEqual([]);
+  });
+
+  test('a window that is fading out takes no clicks, and a resize while it fades leaves the scenery alone', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await page.waitForTimeout(900);
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 1100, height: 700 });
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-egg-window]')!).pointerEvents)).toBe('none');
+    await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => document.documentElement.getAttribute('style') ?? '')).not.toContain('--view');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-scenery-root]')!).transform)).toBe('none');
+  });
+
+  test('a change of motion or width while it is open closes it', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('html')).not.toHaveAttribute('data-egg', /.*/);
+    await expect(page.locator('[data-cat-root]')).toHaveCount(3);
   });
 });

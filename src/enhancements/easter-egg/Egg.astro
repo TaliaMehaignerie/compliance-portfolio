@@ -1,6 +1,7 @@
 ---
-// The easter egg on About (Epic 5): a hidden reward for petting the cats. This component is the egg's markup
-// and styles; egg.ts is its script, which imports nothing but the cat's controller. It is on About only, and
+// The easter egg on About (Epic 5): a hidden reward for petting the cats. This component is the egg's page
+// markup (the hint's outline) and all its styles, the window's too; egg.ts is its script, which builds the
+// window and imports nothing but the cat's controller and the event registry. It is on About only, and
 // it is imported through the `flourish:egg` alias, so with `easterEgg: false` none of it is in the build.
 ---
 
@@ -57,5 +58,192 @@
     100% {
       opacity: 0;
     }
+  }
+
+  /* ---- the window (Story 5.2) ---- built by egg.ts when the fifth pet opens it, as a child of <body> so that it
+     stands above the page's own stacking level. The wall is the opening's shadow: everything outside the opening
+     is wall, the opening shows the real page (and the scenery behind it) unmoved. Numbers to tune by eye are
+     the custom properties on the window. */
+  [data-egg-window] {
+    --egg-fade: 250ms;
+    --egg-top: 72px;
+    --egg-side: 112px;
+    --egg-frame: 16px;
+    --egg-floor: 60px;
+    --egg-sill: 68px;
+    /* The room between the opening's bottom and the sill's top, where the text ends. */
+    --egg-clearance: 68px;
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-egg);
+    overflow: hidden;
+  }
+
+  @media (max-width: 560px) {
+    [data-egg-window] {
+      --egg-top: 56px;
+      --egg-side: 16px;
+      --egg-frame: 8px;
+      --egg-floor: 44px;
+      --egg-sill: 56px;
+    }
+  }
+
+  [data-egg-window][data-egg-mode='zoom'] {
+    --egg-fade: 700ms;
+  }
+
+  /* A window that is not shown (fading in or out) takes no pointer, so it never holds the page's clicks. */
+  [data-egg-window]:not([data-egg-shown]) {
+    pointer-events: none;
+  }
+
+  [data-egg-opening] {
+    position: absolute;
+    top: var(--egg-top);
+    left: var(--egg-side);
+    right: var(--egg-side);
+    bottom: calc(var(--egg-floor) + var(--egg-sill) + var(--egg-clearance));
+    border-radius: 6px;
+    /* From the top: the 1px line inside the frame, the frame, the card shadow, the wall. */
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      0 0 0 var(--egg-frame) var(--color-card-edge),
+      var(--shadow-card),
+      0 0 0 100vmax var(--color-surface-sunken);
+    opacity: 0;
+    transition: opacity var(--egg-fade) ease-in-out;
+  }
+
+  [data-egg-room] {
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--egg-floor) + var(--egg-sill));
+    opacity: 0;
+    transition: opacity var(--egg-fade) ease-in-out;
+  }
+
+  [data-egg-floor] {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--egg-floor);
+    box-sizing: border-box;
+    background: var(--color-floor-band);
+    border-top: 1px solid var(--color-background);
+  }
+
+  /* The sill is the cat's shelf: the cat module puts the base cat on its top edge. */
+  [data-egg-sill] {
+    position: absolute;
+    left: calc(var(--egg-side) - var(--egg-frame));
+    right: calc(var(--egg-side) - var(--egg-frame));
+    bottom: var(--egg-floor);
+    height: var(--egg-sill);
+    box-sizing: border-box;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-card-edge);
+    border-radius: var(--radius-sm);
+    box-shadow:
+      var(--shadow-ledge-highlight),
+      var(--shadow-popover);
+  }
+
+  [data-egg-bowl] {
+    position: absolute;
+    bottom: calc(100% - 3px);
+    left: 12%;
+  }
+
+  [data-egg-bowl] + [data-egg-bowl] {
+    left: calc(12% + 64px);
+  }
+
+  [data-egg-yarn] {
+    position: absolute;
+    bottom: 14px;
+    left: 62%;
+  }
+
+  [data-egg-window][data-egg-shown] [data-egg-opening],
+  [data-egg-window][data-egg-shown] [data-egg-room] {
+    opacity: 1;
+  }
+
+  /* The base cat is there asleep, fading in with the rest (and, with the zoom, a moment after the sill). */
+  [data-egg-window] [data-cat-root] {
+    opacity: 0;
+    transition: opacity var(--egg-fade) ease-in-out;
+  }
+
+  [data-egg-window][data-egg-shown] [data-cat-root] {
+    opacity: 1;
+  }
+
+  /* The zoom: the sill rises from below and the cat arrives last. */
+  [data-egg-window][data-egg-mode='zoom'] [data-egg-room] {
+    opacity: 1;
+    transform: translateY(100%);
+    transition: transform var(--egg-fade) ease-out;
+  }
+
+  [data-egg-window][data-egg-mode='zoom'][data-egg-shown] [data-egg-room] {
+    transform: none;
+  }
+
+  [data-egg-window][data-egg-mode='zoom'] [data-cat-root] {
+    transition: opacity 300ms ease-out;
+  }
+
+  [data-egg-window][data-egg-mode='zoom'][data-egg-shown] [data-cat-root] {
+    transition-delay: 500ms;
+  }
+
+  [data-egg-close] {
+    position: absolute;
+    top: calc((var(--egg-top) - var(--egg-frame) - 40px) / 2);
+    right: calc(var(--egg-side) - var(--egg-frame));
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 20px;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    color: var(--color-text-primary);
+    font: 400 14px/1.2 var(--type-family-sans);
+    cursor: pointer;
+  }
+
+  [data-egg-close]:hover {
+    border-color: var(--color-card-edge);
+  }
+
+  [data-egg-close] kbd {
+    margin-left: 8px;
+    padding: 2px 5px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font: 500 11px/1 var(--type-family-mono);
+  }
+
+  @media (max-width: 560px) {
+    [data-egg-close] {
+      padding: 9px 14px;
+    }
+  }
+
+  /* While the window is open the page does not scroll (the egg is the only thing that may lock it, and the
+     gutter stays so that nothing shifts) and everything outside the window holds still. */
+  html[data-egg='open'] {
+    overflow: hidden;
+    overscroll-behavior: none;
+    scrollbar-gutter: stable;
+  }
+
+  html[data-egg='open'] body > :not([data-egg-window]),
+  html[data-egg='open'] body > :not([data-egg-window]) *,
+  html[data-egg='open'] body > :not([data-egg-window]) *::before,
+  html[data-egg='open'] body > :not([data-egg-window]) *::after {
+    animation-play-state: paused !important;
   }
 </style>

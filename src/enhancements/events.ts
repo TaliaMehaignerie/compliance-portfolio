@@ -13,6 +13,12 @@ export type MotionChangeDetail = {
 // scrolls into its last beat (never on skip). Nothing has to listen.
 export const demoFinalBeatEvent = 'pf:demo:final-beat';
 
+// state event: the easter egg emits it when its window opens or closes, and mirrors it to <html data-egg>
+// (`open`, or absent). Nothing has to listen: the scroll lock and the freeze are the egg's own CSS.
+export const eggChangeEvent = 'pf:egg:change';
+
+export type EggChangeDetail = { open: boolean };
+
 export const events = {
   [motionChangeEvent]: {
     kind: 'state',
@@ -23,11 +29,17 @@ export const events = {
     kind: 'moment',
     emitter: 'NIST demo',
   },
+  [eggChangeEvent]: {
+    kind: 'state',
+    emitter: 'easter egg',
+    mirrors: ['data-egg'],
+  },
 } as const;
 
 declare global {
   interface DocumentEventMap {
     'pf:motion:change': CustomEvent<MotionChangeDetail>;
     'pf:demo:final-beat': CustomEvent<void>;
+    'pf:egg:change': CustomEvent<EggChangeDetail>;
   }
 }

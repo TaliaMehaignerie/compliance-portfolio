@@ -225,6 +225,10 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
     z-index: var(--z-scenery);
     overflow: hidden;
     pointer-events: none;
+    /* The scene shrinks as one piece when another flourish asks (the easter egg's window sets both on <html>):
+       the layer's own transform, so no ancestor of a fixed layer gets one. Unset, it is not there at all. */
+    transform: var(--view-transform, none);
+    transition: transform var(--view-duration, 0s) ease-in-out;
   }
 
   html[data-scenery-ready] [data-scenery-root] {
