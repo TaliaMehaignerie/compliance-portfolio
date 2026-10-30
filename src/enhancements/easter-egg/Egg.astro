@@ -1,0 +1,61 @@
+---
+// The easter egg on About (Epic 5): a hidden reward for petting the cats. This component is the egg's markup
+// and styles; egg.ts is its script, which imports nothing but the cat's controller. It is on About only, and
+// it is imported through the `flourish:egg` alias, so with `easterEgg: false` none of it is in the build.
+---
+
+<div data-egg-outline aria-hidden="true"></div>
+
+<script>
+  import './egg.ts';
+</script>
+
+<style is:global>
+  /* The faint window outline of the hint: a 1px line where the window's frame will be (16px in from the edge,
+     8px on phones), flickered once on the second pet and then gone. It is drawn above the scenery and below the
+     page (the scenery's level, later in the page, so it paints over the scenery and under the content at --z-content),
+     so it covers no text and no card whatever is scrolling past, and its sides lie in the page's margins. It takes
+     no pointer and it is not announced. Without the hint it is not there at all. */
+  [data-egg-outline] {
+    position: fixed;
+    inset: 16px;
+    z-index: var(--z-scenery);
+    border: 1px solid var(--color-focus-ring);
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @media (max-width: 560px) {
+    [data-egg-outline] {
+      inset: 8px;
+    }
+  }
+
+  /* Reduced motion, and anything but full motion: it appears at once and is taken away again by egg.ts. */
+  [data-egg-outline][data-egg-hint] {
+    opacity: 0.35;
+  }
+
+  html[data-motion='full'] [data-egg-outline][data-egg-hint] {
+    animation: egg-flicker 1.3s ease-out both;
+  }
+
+  @keyframes egg-flicker {
+    0% {
+      opacity: 0;
+    }
+    12% {
+      opacity: 0.45;
+    }
+    24% {
+      opacity: 0.1;
+    }
+    38% {
+      opacity: 0.4;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+</style>

@@ -6,7 +6,7 @@ export type Flags = { scenery: boolean; cat: boolean; easterEgg: boolean };
 const declared: Flags = {
   scenery: true,
   cat: true,
-  easterEgg: false,
+  easterEgg: true,
 };
 
 // The easter egg lives in the cat's room, so it cannot ship without the cat (FR24).

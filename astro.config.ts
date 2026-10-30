@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, fontProviders } from 'astro/config';
 import { site, base } from './src/config/site.ts';
 // Importing the flags also fails the build on an invalid combination (egg without cat).
-import { scenery, cat } from './src/config/flags.ts';
+import { scenery, cat, easterEgg } from './src/config/flags.ts';
 
 // A flourish whose flag is off must leave no JS or CSS in the build. Bundlers emit anything they can
 // reach, even behind a false condition, so the layout imports each flourish by an alias that points
@@ -11,6 +11,7 @@ const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const flourishes = {
   'flourish:scenery': file(scenery ? './src/enhancements/scenery/Scenery.astro' : './src/enhancements/Nothing.astro'),
   'flourish:cat': file(cat ? './src/enhancements/cat/Cat.astro' : './src/enhancements/Nothing.astro'),
+  'flourish:egg': file(easterEgg ? './src/enhancements/easter-egg/Egg.astro' : './src/enhancements/Nothing.astro'),
 };
 
 export default defineConfig({
