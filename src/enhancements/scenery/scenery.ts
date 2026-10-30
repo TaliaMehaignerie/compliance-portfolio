@@ -24,10 +24,10 @@ const planes = ['sky', 'stars', 'clouds', 'sun', 'ridges', 'fireflies'];
 const birdGutter = 96;
 // The narrowest gutter the fireflies loop in: their loop is a fifth of the gutter, and a glow is 12px.
 const fireflyGutter = 80;
-// How wide a gutter the sun needs, as a share of the viewport height: its centre can sit 0.62 disks from
-// the column and its rim is 0.56 disks from the centre, and the disk is 26.7% of the ridge band, which is
+// How wide a gutter the sun needs, as a share of the viewport height: its centre can sit 0.64 disks from
+// the column and its rim is 0.6 disks from the centre, and the disk is 26.7% of the ridge band, which is
 // 40% of the height (the same numbers are in Scenery.astro).
-const sunGutterShare = 0.4 * 0.267 * (0.62 + 0.56);
+const sunGutterShare = 0.4 * 0.267 * (0.64 + 0.6);
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 

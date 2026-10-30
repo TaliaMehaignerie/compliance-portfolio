@@ -333,7 +333,7 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
 
   [data-scenery-sun] {
     position: absolute;
-    left: max(95%, calc(50% + var(--content-max) / 2 + var(--scenery-sun-diameter) * 0.62));
+    left: max(95%, calc(50% + var(--content-max) / 2 + var(--scenery-sun-diameter) * 0.64));
     bottom: calc(var(--scenery-band) * (0.3 + var(--scenery-w1) * 0.18 + var(--scenery-w2) * 0.3));
     border-radius: 50%;
     translate: -50% 50%;
@@ -347,8 +347,8 @@ const flock = Array.from({ length: fireflies.perGutter * 2 }, (_, i) => {
   }
 
   [data-scenery-sun='rim'] {
-    width: calc(var(--scenery-sun-diameter) * 1.12);
-    height: calc(var(--scenery-sun-diameter) * 1.12);
+    width: calc(var(--scenery-sun-diameter) * 1.2);
+    height: calc(var(--scenery-sun-diameter) * 1.2);
     background: var(--color-sun-rim);
     opacity: calc(var(--scenery-w1) * 0.6);
   }
