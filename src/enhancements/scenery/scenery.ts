@@ -10,7 +10,6 @@
 //   --scenery-w1, -w2    night to middle over the first half, middle to dawn over the second
 //   --scenery-sun-room   0 to 1: how much of its rim fits in the gutter beside the reading column
 //   --scenery-bird-room  1 when the gutter is wide enough for the bird's flight, else 0 (no bird)
-//   --scenery-cloud-scale  screen pixels per SVG unit in the clouds, so a drift of 60px is 60px
 //   --scenery-ridge-aspect  how much taller than wide the ridges are stretched, so the trees' sway is the same angle on screen
 // The living details are CSS animation. This module only marks the layer `data-scenery-paused` while the
 // tab is hidden, which pauses them all.
@@ -46,9 +45,7 @@ function init() {
   for (const plane of planes) {
     if (!root.querySelector(`[data-scenery-plane="${plane}"]`)) throw new Error(`scenery plane "${plane}" is missing`);
   }
-  const cloudPlane = root.querySelector<HTMLElement>('[data-scenery-plane="clouds"]')!;
-  const cloudBox = cloudPlane.querySelector<SVGSVGElement>(':scope > svg')?.viewBox.baseVal;
-  if (!cloudBox) throw new Error('scenery clouds are missing');
+  if (!root.querySelector('[data-scenery-plane="clouds"] [data-scenery-cloud] svg')) throw new Error('scenery clouds are missing');
   const ridgePlane = root.querySelector<HTMLElement>('[data-scenery-plane="ridges"]')!;
   const ridgeBox = ridgePlane.querySelector<SVGSVGElement>(':scope > svg')?.viewBox.baseVal;
   if (!ridgeBox) throw new Error('scenery ridges are missing');
@@ -74,9 +71,6 @@ function init() {
     const needed = window.innerHeight * sunGutterShare;
     root!.style.setProperty('--scenery-sun-room', (needed > 0 ? clamp(gutter / needed) : 0).toFixed(3));
     root!.style.setProperty('--scenery-bird-room', gutter >= birdGutter ? '1' : '0');
-    // The clouds' SVG fills the plane and is cropped to it, so its scale is the larger of the two ratios.
-    const scale = Math.max(cloudPlane.offsetWidth / cloudBox!.width, cloudPlane.offsetHeight / cloudBox!.height);
-    root!.style.setProperty('--scenery-cloud-scale', (scale > 0 ? scale : 1).toFixed(4));
     // The ridges' SVG is stretched to the plane, a different amount across and down; a sideways skew drawn in
     // its units leans on screen by the ratio of the two, so the sway is scaled by it to stay the same angle.
     const aspect = ridgePlane.offsetWidth > 0 && ridgePlane.offsetHeight > 0 ? ridgePlane.offsetHeight / ridgeBox!.height / (ridgePlane.offsetWidth / ridgeBox!.width) : 1;

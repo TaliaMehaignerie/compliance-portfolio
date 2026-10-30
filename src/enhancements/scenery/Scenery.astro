@@ -6,15 +6,18 @@
 // so a build with the flag off can be checked for any trace of it.
 import { clouds, cloudViewBox, contourStrokeWidth, crest, ridgePaths, ridgeViewBox } from './shapes.ts';
 
-// Each cloud drifts on its own clock, 120 to 200 seconds one way, started part-way through so they are
-// never in step. One entry per cloud in shapes.ts, in the same order.
+// The clouds' drift, the numbers to tune by eye. Each cloud moves `driftDistance` px either side of where it
+// sits, taking `duration` seconds to cross the 2 x `driftDistance` one way, and starts `offset` seconds into
+// its run so they are never in step (about 2.4 px/s on average; the first version was 0.8). One entry per
+// cloud in shapes.ts, in the same order.
+const driftDistance = 60;
 const drifts = [
-  { duration: 150, offset: 35 },
-  { duration: 185, offset: 120 },
-  { duration: 130, offset: 70 },
-  { duration: 170, offset: 15 },
-  { duration: 200, offset: 160 },
-  { duration: 140, offset: 100 },
+  { duration: 50, offset: 12 },
+  { duration: 62, offset: 40 },
+  { duration: 43, offset: 23 },
+  { duration: 57, offset: 5 },
+  { duration: 67, offset: 53 },
+  { duration: 47, offset: 33 },
 ];
 if (drifts.length !== clouds.length) throw new Error(`scenery: ${clouds.length} clouds but ${drifts.length} drifts`);
 // The ridges that catch the dawn light along their crests; each has a clip of its own shape that keeps the
@@ -63,18 +66,18 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     }
   </div>
   <div data-scenery-plane="clouds">
-    <svg viewBox={cloudViewBox} preserveAspectRatio="xMidYMin slice" focusable="false">
-      {
-        clouds.map((cloud, i) => (
-          <g data-scenery-cloud style={`--scenery-drift:${drifts[i]!.duration}s;--scenery-drift-delay:-${drifts[i]!.offset}s`}>
+    {
+      clouds.map((cloud, i) => (
+        <div data-scenery-cloud style={`--scenery-drift:${drifts[i]!.duration}s;--scenery-drift-delay:-${drifts[i]!.offset}s;--scenery-drift-distance:${driftDistance}px`}>
+          <svg viewBox={cloudViewBox} preserveAspectRatio="xMidYMin slice" focusable="false">
             <g data-scenery-cloud-tone="body" set:html={cloud.body} />
             <g data-scenery-cloud-tone="top" set:html={cloud.top} />
             <g data-scenery-cloud-tone="underside" set:html={cloud.underside} />
             <g data-scenery-cloud-warmth set:html={cloud.underside} />
-          </g>
-        ))
-      }
-    </svg>
+          </svg>
+        </div>
+      ))
+    }
     <div data-scenery-bird-lane>
       <div data-scenery-bird>
         <svg viewBox="0 0 40 12" focusable="false"><path d="M0 6 C8 0 14 1 20 7 C26 1 32 0 40 6 C32 4 26 5 20 11 C14 5 8 4 0 6Z"></path></svg>
@@ -124,7 +127,6 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     --scenery-progress: 0;
     --scenery-sun-room: 1;
     --scenery-bird-room: 0;
-    --scenery-cloud-scale: 1;
     --scenery-ridge-aspect: 1;
     --scenery-band: 40vh;
     --scenery-sun-diameter: calc(var(--scenery-band) * 0.267);
@@ -248,6 +250,13 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
     height: 100%;
   }
 
+  /* Each cloud is a layer of its own, the size of the plane and drawn with the same box and crop as the old
+     single SVG, so the artwork sits where it did. The layer is what drifts (see below). */
+  [data-scenery-cloud] {
+    position: absolute;
+    inset: 0;
+  }
+
   /* The sun is its own plane in the right gutter, behind the ridges. It is centred at 95% of the width
      but never closer to the reading column than its rim, and --scenery-sun-room (set from the gutter's
      width) fades it out as the gutter narrows, so it never sits under text. It rises from behind the far
@@ -356,19 +365,23 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
   }
 
   /* Living details: slow CSS animation that exists only while the scene is shown, so phones, reduced motion
-     and JS off have none (not paused: absent). A cloud, with its top and underside, drifts as one unit 60px
-     each side of where it sits; scenery.ts writes --scenery-cloud-scale (screen px per SVG unit) so the
-     distance is in screen pixels whatever size the clouds are drawn at. */
+     and JS off have none (not paused: absent). A cloud, with its top and underside, drifts as one unit
+     --scenery-drift-distance either side of where it sits (the numbers are `driftDistance` and `drifts` in the
+     frontmatter). The drift is a `translate` animation on the cloud's own HTML layer, which the browser runs
+     on the compositor, off the main thread, so it stays smooth while the page scrolls or works. (An animation
+     on an element inside an SVG is not composited.) The layer is a plain HTML box, so the distance is in screen
+     pixels whatever size the clouds are drawn at. */
   html[data-scenery-ready] [data-scenery-cloud] {
     animation: scenery-drift var(--scenery-drift) ease-in-out var(--scenery-drift-delay) infinite alternate;
+    will-change: translate;
   }
 
   @keyframes scenery-drift {
     from {
-      translate: calc(-60px / var(--scenery-cloud-scale)) 0;
+      translate: calc(var(--scenery-drift-distance) * -1) 0;
     }
     to {
-      translate: calc(60px / var(--scenery-cloud-scale)) 0;
+      translate: var(--scenery-drift-distance) 0;
     }
   }
 

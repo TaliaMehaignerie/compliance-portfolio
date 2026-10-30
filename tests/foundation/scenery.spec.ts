@@ -511,14 +511,15 @@ const sceneryAnimationNames = (page: Page) =>
   );
 
 test.describe('scenery layer: living details', () => {
-  test('six cloud drifts of 120 to 200 seconds, one bird and two sways run, each cloud on its own clock', async ({ page }) => {
+  test('six cloud drifts of 40 to 70 seconds, one bird and two sways run, each cloud on its own clock', async ({ page }) => {
     await ready(page);
     const all = await living(page);
     const drifts = all.filter((a) => a.name === 'scenery-drift');
     expect(drifts).toHaveLength(6);
     for (const d of drifts) {
-      expect(d.duration).toBeGreaterThanOrEqual(120_000);
-      expect(d.duration).toBeLessThanOrEqual(200_000);
+      // About three times faster than the first version's 120 to 200 seconds.
+      expect(d.duration).toBeGreaterThanOrEqual(40_000);
+      expect(d.duration).toBeLessThanOrEqual(70_000);
       expect(d.state).toBe('running');
     }
     expect(new Set(drifts.map((d) => d.duration)).size, 'each cloud has its own duration').toBe(6);
@@ -534,7 +535,63 @@ test.describe('scenery layer: living details', () => {
     }
     expect(all).toHaveLength(9);
     // Each drift moves one cloud, with its body, top, underside and warmth together.
-    expect(await page.locator('[data-scenery-cloud]').evaluateAll((els) => els.map((el) => el.children.length))).toEqual([4, 4, 4, 4, 4, 4]);
+    expect(await page.locator('[data-scenery-cloud] > svg').evaluateAll((els) => els.map((el) => el.children.length))).toEqual([4, 4, 4, 4, 4, 4]);
+    expect(await page.locator('[data-scenery-cloud]').evaluateAll((els) => els.map((el) => el.children.length))).toEqual([1, 1, 1, 1, 1, 1]);
+  });
+
+  test('each cloud drifts on a layer of its own, by an animation of `translate` alone, which the browser can run off the main thread', async ({ page }) => {
+    await ready(page);
+    const drifts = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => (a as CSSAnimation).animationName === 'scenery-drift')
+        .map((a) => {
+          const target = (a.effect as KeyframeEffect).target as Element;
+          return {
+            html: target instanceof HTMLElement,
+            inSvg: !!target.closest('svg') && !(target instanceof HTMLElement),
+            properties: [...new Set((a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))],
+            layer: getComputedStyle(target).willChange,
+          };
+        }),
+    );
+    expect(drifts).toHaveLength(6);
+    for (const d of drifts) expect(d).toEqual({ html: true, inSvg: false, properties: ['translate'], layer: 'translate' });
+  });
+
+  // Over ten seconds of real frames, every cloud moves on every frame (no stall, no frame that repeats the one
+  // before) and no frame comes late. Each animation is first moved to the middle of its run, where a cloud is at
+  // its quickest, so a cloud easing to a stop at the end of its run does not count as a repeated position.
+  test('frame pacing: ten seconds of drift with no stalls and no repeated positions between frames', async ({ page }) => {
+    test.setTimeout(45_000);
+    await ready(page);
+    const run = await page.evaluate(
+      () =>
+        new Promise<{ stamps: number[]; positions: number[][] }>((done) => {
+          const clouds = [...document.querySelectorAll<HTMLElement>('[data-scenery-cloud]')];
+          for (const anim of document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'scenery-drift')) {
+            anim.effect!.updateTiming({ delay: 0 });
+            anim.currentTime = Number(anim.effect!.getTiming().duration) / 2 - 1000;
+          }
+          const stamps: number[] = [];
+          const positions: number[][] = [];
+          const frame = (now: number) => {
+            stamps.push(now);
+            positions.push(clouds.map((el) => parseFloat(getComputedStyle(el).translate)));
+            if (now - stamps[0]! < 10_000) requestAnimationFrame(frame);
+            else done({ stamps, positions });
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+    const gaps = run.stamps.slice(1).map((t, i) => t - run.stamps[i]!);
+    expect(run.stamps.length, 'frames in ten seconds').toBeGreaterThan(300);
+    expect(Math.max(...gaps), 'longest frame in ms').toBeLessThan(100);
+    for (let c = 0; c < 6; c++) {
+      let repeats = 0;
+      for (let f = 1; f < run.positions.length; f++) if (run.positions[f]![c] === run.positions[f - 1]![c]) repeats++;
+      expect(repeats, `cloud ${c}: frames that repeat the position before`).toBe(0);
+    }
   });
 
   for (const size of [wide, { width: 1920, height: 800 }]) {
@@ -735,7 +792,7 @@ test.describe('scenery layer: dawn light', () => {
 
   // The luminance check lays the sun's glow and the underside warmth over their own tones but not over each other
   // (together they come to about 0.041, over the ceiling), which is safe only while the glow's disc never reaches an
-  // underside. Measured at dawn, with each cloud allowed its whole 60px drift.
+  // underside. Measured at dawn, with each cloud allowed its whole drift either side of where it sits.
   for (const size of [{ width: 1280, height: 800 }, { width: 1920, height: 800 }, { width: 2560, height: 800 }, { width: 1920, height: 600 }, { width: 1280, height: 400 }, { width: 1100, height: 1400 }, { width: 3000, height: 700 }]) {
     test(`the sun's glow never reaches a cloud underside (${size.width} x ${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
@@ -748,8 +805,12 @@ test.describe('scenery layer: dawn light', () => {
         const cy = glow.top + glow.height / 2;
         let nearest = Infinity;
         for (const underside of document.querySelectorAll('[data-scenery-cloud-tone="underside"] > *')) {
+          const cloud = underside.closest('[data-scenery-cloud]')! as HTMLElement;
+          const distance = parseFloat(getComputedStyle(cloud).getPropertyValue('--scenery-drift-distance'));
+          // Where the cloud sits is where it is now, less how far it has drifted; it can reach `distance` either side.
+          const sits = -parseFloat(getComputedStyle(cloud).translate);
           const r = underside.getBoundingClientRect();
-          const dx = Math.max(r.left - 60 - cx, 0, cx - (r.right + 60));
+          const dx = Math.max(r.left + sits - distance - cx, 0, cx - (r.right + sits + distance));
           const dy = Math.max(r.top - cy, 0, cy - r.bottom);
           nearest = Math.min(nearest, Math.hypot(dx, dy) - glow.width / 2);
         }
