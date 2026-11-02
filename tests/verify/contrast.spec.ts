@@ -155,6 +155,8 @@ for (const { route } of pages) {
         });
         await page.keyboard.press('Escape');
         await page.locator('html[data-egg]').waitFor({ state: 'detached', timeout: 10_000 });
+        // The window fades out for a moment after that; its fading labels are not for the next sample to read.
+        await page.locator('[data-egg-window]').waitFor({ state: 'hidden', timeout: 10_000 });
       }
 
       // Each toggletip, open: its popover and the highlighted term sit over the page.
