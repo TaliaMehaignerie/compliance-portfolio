@@ -132,14 +132,23 @@
     border-top: 1px solid var(--color-background);
   }
 
-  /* The sill is the cat's shelf: the cat module puts the base cat on its top edge. */
-  [data-egg-sill] {
+  /* The sill is the shelf the bowls stand on; the perch is the same strip, empty, where the cat module puts the
+     base cat on its top edge (after the floor in the page, so the cat's button is the last control). */
+  [data-egg-sill],
+  [data-egg-perch] {
     position: absolute;
     left: calc(var(--egg-side) - var(--egg-frame));
     right: calc(var(--egg-side) - var(--egg-frame));
     bottom: var(--egg-floor);
     height: var(--egg-sill);
     box-sizing: border-box;
+  }
+
+  [data-egg-perch] {
+    pointer-events: none;
+  }
+
+  [data-egg-sill] {
     background: var(--color-surface);
     border-top: 1px solid var(--color-card-edge);
     border-radius: var(--radius-sm);
@@ -148,20 +157,113 @@
       var(--shadow-popover);
   }
 
-  [data-egg-bowl] {
+  /* The three objects (Story 5.3): buttons holding their drawing and a 12.5px label below it. A bowl stands on
+     the sill's top edge with its label on the sill's face; the yarn ball lies on the floor. */
+  [data-egg-object] {
     position: absolute;
-    bottom: calc(100% - 3px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-width: 44px;
+    margin: 0;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-primary);
+    font: 400 12.5px/1.2 var(--type-family-sans);
+    white-space: nowrap;
+    cursor: pointer;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  [data-egg-object]:hover {
+    background: var(--color-border);
+  }
+
+  [data-egg-object]:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+
+  [data-egg-object='feed'],
+  [data-egg-object='water'] {
+    top: -19px;
     left: 12%;
   }
 
-  [data-egg-bowl] + [data-egg-bowl] {
-    left: calc(12% + 64px);
+  [data-egg-object='water'] {
+    left: calc(12% + 112px);
   }
 
-  [data-egg-yarn] {
-    position: absolute;
-    bottom: 14px;
+  [data-egg-object='play'] {
+    bottom: 3px;
     left: 62%;
+  }
+
+  [data-egg-label] {
+    display: block;
+  }
+
+  /* What the bowls hold: nothing until they are filled; the filling stays until the window closes. */
+  [data-egg-kibble],
+  [data-egg-water],
+  [data-egg-ripple] {
+    opacity: 0;
+  }
+
+  [data-egg-filled] [data-egg-kibble],
+  [data-egg-filled] [data-egg-water] {
+    opacity: 1;
+  }
+
+  /* The ball has rolled left, or back; where it lies is the result under reduced motion. */
+  [data-egg-yarn] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  [data-egg-rolled] [data-egg-yarn] {
+    transform: translateX(-56px) rotate(-300deg);
+  }
+
+  /* Motion only under full motion above phone width (phones get none): the kibble drops in, a ripple spreads, the ball rolls (about 0.8s). */
+  html[data-motion='full']:not([data-width='phone']) [data-egg-yarn] {
+    transition: transform 0.8s ease-out;
+  }
+
+  html[data-motion='full']:not([data-width='phone']) [data-egg-window][data-egg-reacting='feed'] [data-egg-kibble] {
+    animation: egg-drop 0.5s ease-out both;
+  }
+
+  html[data-motion='full']:not([data-width='phone']) [data-egg-window][data-egg-reacting='water'] [data-egg-ripple] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: egg-ripple 0.9s ease-out both;
+  }
+
+  @keyframes egg-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-9px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes egg-ripple {
+    from {
+      opacity: 0.9;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.1);
+    }
   }
 
   [data-egg-window][data-egg-shown] [data-egg-opening],
@@ -229,6 +331,34 @@
   @media (max-width: 560px) {
     [data-egg-close] {
       padding: 9px 14px;
+    }
+
+    /* Thumb-sized targets; the ball is a little smaller so it and its label fit the thin floor. */
+    [data-egg-object] {
+      min-height: 44px;
+    }
+
+    [data-egg-object='feed'],
+    [data-egg-object='water'] {
+      top: -19px;
+    }
+
+    [data-egg-object='feed'] {
+      left: 4%;
+    }
+
+    [data-egg-object='water'] {
+      left: calc(4% + 104px);
+    }
+
+    [data-egg-object='play'] {
+      bottom: 0;
+      justify-content: flex-end;
+    }
+
+    [data-egg-yarn] {
+      width: 22px;
+      height: 22px;
     }
   }
 

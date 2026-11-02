@@ -60,6 +60,16 @@ for (const { name, viewport, options } of stillModes) {
     expect([...new Set(running)], `animations running in the open window under ${name}`).toEqual([]);
     // No scaling at any point: the scenery layer and the page are untouched.
     expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--view-transform'))).toBe('');
+    // Feed, water and play (Story 5.3) show their results as static changes: nothing animates after any of them.
+    // Phones animate nothing even under full motion, so this holds in all three still modes.
+    for (const label of ['Feed the cat', 'Give water', 'Play']) {
+      await page.getByRole('button', { name: label }).click();
+      await page.waitForTimeout(100);
+      const after = await page.evaluate(() =>
+        document.getAnimations().map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''}`.trim()),
+      );
+      expect([...new Set(after)], `animations running after "${label}" under ${name}`).toEqual([]);
+    }
     await context.close();
   });
 }

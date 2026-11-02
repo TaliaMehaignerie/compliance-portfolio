@@ -144,8 +144,9 @@ for (const { route } of pages) {
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         const opening = (await page.locator('[data-egg-opening]').boundingBox())!;
         await sampleViewport(`/${route} at ${viewport.width}px, the egg's window open`, (sample) => {
-          // The window's own text sits on the wall and is read where it is; the page's text only inside the opening.
-          if (sample.text === 'Close window' || sample.text === 'Esc') return sample.rect;
+          // The window's own text (the Close button on the wall, the labels on the sill and floor) is read where it is;
+          // the page's text only inside the opening.
+          if (['Close window', 'Esc', 'Feed the cat', 'Give water', 'Play'].includes(sample.text)) return sample.rect;
           const x = Math.max(sample.rect.x, opening.x);
           const y = Math.max(sample.rect.y, opening.y);
           const right = Math.min(sample.rect.x + sample.rect.width, opening.x + opening.width);

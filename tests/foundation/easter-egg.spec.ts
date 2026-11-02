@@ -199,9 +199,9 @@ test.describe('the easter egg: the window', () => {
     expect(state.overflow).toBe('hidden');
     expect(state.inert).toContain('page');
     expect(state.focus).toContain('Close window');
-    expect(state.names).toHaveLength(2);
+    expect(state.names).toHaveLength(5);
     expect(state.names[0]).toContain('Close window');
-    expect(state.names[1]).toBe('Pet the cat');
+    expect(state.names.map((n) => n.replace(/Esc$/, ''))).toEqual(['Close window', 'Feed the cat', 'Give water', 'Play', 'Pet the cat']);
   });
 
   test("the base cat is an extra sleeping cat in the window; the page's three stay where they are", async ({ page }) => {
@@ -216,7 +216,7 @@ test.describe('the easter egg: the window', () => {
     await page.waitForTimeout(900);
     // The text ends 68px above the sill, and the cat sits on the sill's top edge.
     const geometry = await page.evaluate(() => {
-      const sill = document.querySelector('[data-egg-sill]')!.getBoundingClientRect();
+      const sill = document.querySelector('[data-egg-perch]')!.getBoundingClientRect();
       const opening = document.querySelector('[data-egg-opening]')!.getBoundingClientRect();
       const cat = document.querySelector('[data-egg-window] [data-cat-root]')!.getBoundingClientRect();
       return { clearance: Math.round(sill.top - opening.bottom), catBottom: Math.round(cat.bottom - sill.top), catTop: Math.round(cat.top - opening.bottom) };
@@ -289,7 +289,7 @@ test.describe('the easter egg: the window', () => {
       return [...document.querySelectorAll('*')].filter((el) => el.children.length === 0 && el.textContent === heading).length;
     });
     expect(copies).toBe(1);
-    expect(await page.evaluate(() => document.querySelector('[data-egg-window]')!.textContent!.replace(/\s+/g, ' ').trim())).toBe('Close windowEsc');
+    expect(await page.evaluate(() => document.querySelector('[data-egg-window]')!.textContent!.replace(/\s+/g, ' ').trim())).toBe('Close windowEsc Feed the catGive water Play');
   });
 
   test('everything outside the window is frozen while it is open', async ({ page }) => {
@@ -420,4 +420,278 @@ test.describe('the easter egg: the window', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-egg', /.*/);
     await expect(page.locator('[data-cat-root]')).toHaveCount(3);
   });
+});
+
+// Story 5.3: feed, water, play, and the base cat's own pet.
+const object = (page: Page, name: string) => room(page).getByRole('button', { name });
+const baseCat = (page: Page) => room(page).locator('[data-cat-root]');
+const basePet = (page: Page) => baseCat(page).locator('[data-cat-button]');
+const filling = (page: Page, selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity);
+const reactions = [
+  { name: 'Feed the cat', pose: 'sits-up', mark: 'data-egg-filled' },
+  { name: 'Give water', pose: 'sits-up', mark: 'data-egg-filled' },
+  { name: 'Play', pose: 'pounce', mark: 'data-egg-rolled' },
+] as const;
+
+test.describe('the easter egg: feed, water, play', () => {
+  test('the objects are named buttons with 12.5px text-primary labels below them, focus rings and targets of at least 24px', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await page.waitForTimeout(900);
+    for (const { name } of reactions) {
+      const button = object(page, name);
+      await expect(button).toHaveCount(1);
+      const facts = await button.evaluate((el) => {
+        const label = el.querySelector('[data-egg-label]')!;
+        const art = el.querySelector('svg')!;
+        const box = el.getBoundingClientRect();
+        const style = getComputedStyle(label);
+        return {
+          size: [Math.round(box.width), Math.round(box.height)],
+          font: style.fontSize,
+          color: style.color,
+          below: label.getBoundingClientRect().top >= art.getBoundingClientRect().bottom - 1,
+          hidden: art.getAttribute('aria-hidden'),
+        };
+      });
+      expect(facts.size[0]).toBeGreaterThanOrEqual(24);
+      expect(facts.size[1]).toBeGreaterThanOrEqual(24);
+      expect(facts.font).toBe('12.5px');
+      expect(facts.below).toBe(true);
+      expect(facts.hidden).toBe('true');
+      expect(facts.color).toBe('rgb(227, 233, 240)');
+    }
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Feed the cat');
+    expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Give water');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Play');
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Pet the cat');
+  });
+
+  test('on a phone the targets are at least 44px', async ({ page }) => {
+    await ready(page, { width: 390, height: 844 });
+    await openWindow(page);
+    for (const { name } of reactions) {
+      const box = (await object(page, name).boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  for (const { name, pose, mark } of reactions) {
+    test(`"${name}": the cat takes the ${pose} pose through its handle, the object changes, and the cat curls again within a second or so`, async ({ page }) => {
+      await ready(page);
+      await openWindow(page);
+      await page.waitForTimeout(900);
+      await object(page, name).click();
+      await expect(baseCat(page)).toHaveAttribute('data-cat-pose', pose);
+      await expect(object(page, name)).toHaveAttribute(mark, '');
+      expect(parseFloat(await baseCat(page).evaluate((el) => el.style.getPropertyValue('--cat-look-x')))).toBeLessThan(0);
+      // Full motion at wide: the motion runs (the kibble drops, the ripple spreads, the ball rolls).
+      const running = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty));
+      expect(running).toContain({ 'Feed the cat': 'egg-drop', 'Give water': 'egg-ripple', Play: 'transform' }[name]);
+      const started = Date.now();
+      await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 1500 });
+      expect(Date.now() - started).toBeLessThan(1200);
+      expect(parseFloat(await baseCat(page).evaluate((el) => el.style.getPropertyValue('--cat-look-x')))).toBeCloseTo(0);
+      await expect(room(page)).not.toHaveAttribute('data-egg-reacting', /.*/);
+      // The page's own cats were not touched.
+      await expect(page.locator('[data-cat-root]:not([data-cat-held])')).toHaveCount(3);
+    });
+
+    test(`"${name}" works from the keyboard with Enter and Space`, async ({ page }) => {
+      await ready(page);
+      await openWindow(page);
+      await object(page, name).focus();
+      await page.keyboard.press('Enter');
+      await expect(baseCat(page)).toHaveAttribute('data-cat-pose', pose);
+      await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 1500 });
+      await page.keyboard.press('Space');
+      await expect(baseCat(page)).toHaveAttribute('data-cat-pose', pose);
+    });
+  }
+
+  test('Play rolls the ball one way and then back', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await page.waitForTimeout(900);
+    const x = () => page.locator('[data-egg-yarn]').evaluate((el) => Math.round(el.getBoundingClientRect().left));
+    const start = await x();
+    await object(page, 'Play').click();
+    await page.waitForTimeout(1000);
+    expect(await x()).toBeLessThan(start - 30);
+    await object(page, 'Play').click();
+    await page.waitForTimeout(1000);
+    expect(Math.abs((await x()) - start)).toBeLessThan(3);
+  });
+
+  test("the cat's own button makes it purr while curled, for about two seconds", async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await basePet(page).click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-purring', '');
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'purring');
+    await expect(baseCat(page)).not.toHaveAttribute('data-cat-purring', /.*/, { timeout: 3500 });
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled');
+  });
+
+  test('petting in the middle of a reaction ends the reaction and purrs the full time', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await object(page, 'Feed the cat').click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'sits-up');
+    await basePet(page).click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-purring', '', { timeout: 1000 });
+    await page.waitForTimeout(1300);
+    await expect(baseCat(page)).toHaveAttribute('data-cat-purring', '');
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 3000 });
+  });
+
+  test('a new activation restarts the reaction instead of stacking', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await object(page, 'Feed the cat').click();
+    await page.waitForTimeout(600);
+    await object(page, 'Play').click();
+    await page.waitForTimeout(500);
+    // 1100ms after the first, which would have ended it; the second is still running.
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'pounce');
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 1500 });
+  });
+
+  test('closing in the middle of a reaction clears it: the window reopens empty, with the cat curled', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await object(page, 'Feed the cat').click();
+    await object(page, 'Give water').click();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('html')).not.toHaveAttribute('data-egg', /.*/);
+    await page.waitForTimeout(1200);
+    await openWindow(page);
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled');
+    await expect(room(page).locator('[data-egg-filled], [data-egg-rolled]')).toHaveCount(0);
+    await expect(room(page)).not.toHaveAttribute('data-egg-reacting', /.*/);
+    expect(await filling(page, '[data-egg-kibble]')).toBe('0');
+    expect(await filling(page, '[data-egg-water]')).toBe('0');
+  });
+
+  test('closing does not empty the bowls or roll the ball back while the window fades out', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await object(page, 'Feed the cat').click();
+    await object(page, 'Play').click();
+    await page.waitForTimeout(1000);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    await expect(room(page).locator('[data-egg-filled], [data-egg-rolled]')).toHaveCount(2);
+    await expect(room(page)).toBeHidden({ timeout: 2000 });
+    await expect(room(page).locator('[data-egg-filled], [data-egg-rolled]')).toHaveCount(0, { timeout: 500 });
+  });
+
+  test('a reaction while the cat is purring ends the purr and the cat takes the pose', async ({ page }) => {
+    await ready(page);
+    await openWindow(page);
+    await basePet(page).click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-purring', '');
+    await object(page, 'Play').click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'pounce');
+    await expect(baseCat(page)).not.toHaveAttribute('data-cat-purring', /.*/);
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 1500 });
+  });
+
+  test("the egg's tick sounds play on the three object clicks only", async ({ page }) => {
+    await page.addInitScript(() => {
+      const count = { contexts: 0, ticks: 0 };
+      (window as unknown as { __ticks: typeof count }).__ticks = count;
+      const Real = window.AudioContext;
+      window.AudioContext = class extends Real {
+        constructor() {
+          super();
+          count.contexts += 1;
+        }
+        createOscillator() {
+          count.ticks += 1;
+          return super.createOscillator();
+        }
+      };
+    });
+    await ready(page);
+    const ticks = () => page.evaluate(() => (window as unknown as { __ticks: { contexts: number; ticks: number } }).__ticks);
+    await openWindow(page);
+    await basePet(page).click();
+    await page.keyboard.press('Tab');
+    expect(await ticks()).toEqual({ contexts: 0, ticks: 0 });
+    await object(page, 'Feed the cat').click();
+    await object(page, 'Give water').click();
+    await object(page, 'Play').click();
+    expect(await ticks()).toEqual({ contexts: 1, ticks: 3 });
+    await page.keyboard.press('Escape');
+    expect(await ticks()).toEqual({ contexts: 1, ticks: 3 });
+  });
+
+  test('a browser with no audio still reacts', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'AudioContext', { value: undefined });
+    });
+    await ready(page);
+    await openWindow(page);
+    await object(page, 'Play').click();
+    await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'pounce');
+  });
+
+  for (const size of [wide, { width: 390, height: 844 }]) {
+    test(`under reduced motion each result is a static change and nothing animates (${size.width}px wide)`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await ready(page, size);
+      await openWindow(page);
+      await page.waitForTimeout(600);
+      for (const { name, pose, mark } of reactions) {
+        await object(page, name).click();
+        await expect(baseCat(page)).toHaveAttribute('data-cat-pose', pose);
+        await expect(object(page, name)).toHaveAttribute(mark, '');
+        // The result is drawn: the kibble or the water is there (the bowl is not only marked as filled).
+        if (name === 'Feed the cat') expect(await filling(page, '[data-egg-kibble]')).toBe('1');
+        if (name === 'Give water') expect(await filling(page, '[data-egg-water]')).toBe('1');
+        const running = await page.evaluate(() => document.getAnimations().map((a) => a.constructor.name + ' ' + ((a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? '')));
+        expect(running, `animations running after ${name}`).toEqual([]);
+        await expect(baseCat(page)).toHaveAttribute('data-cat-pose', 'curled', { timeout: 1500 });
+      }
+      // The ball lies where it rolled to, at once.
+      expect(await page.locator('[data-egg-yarn]').evaluate((el) => getComputedStyle(el).transform)).not.toBe('none');
+    });
+  }
+
+  for (const size of [wide, { width: 390, height: 844 }]) {
+    test(`the objects stay inside the screen and clear of each other (${size.width}px wide)`, async ({ page }) => {
+      await ready(page, size);
+      await openWindow(page);
+      await page.waitForTimeout(900);
+      // With the ball rolled, its drawing is part of the object.
+      await object(page, 'Play').click();
+      await page.waitForTimeout(1000);
+      const boxes = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-egg-object]')].flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          const art = el.querySelector('[data-egg-yarn]')?.getBoundingClientRect() ?? r;
+          return [{ left: Math.min(r.left, art.left), right: Math.max(r.right, art.right), top: r.top, bottom: r.bottom }];
+        }),
+      );
+      for (const box of boxes) {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(size.width);
+        expect(box.bottom).toBeLessThanOrEqual(size.height);
+      }
+      for (let a = 0; a < boxes.length; a++) {
+        for (let b = a + 1; b < boxes.length; b++) {
+          const A = boxes[a]!;
+          const B = boxes[b]!;
+          expect(A.left < B.right && A.right > B.left && A.top < B.bottom && A.bottom > B.top, `objects ${a} and ${b} overlap`).toBe(false);
+        }
+      }
+    });
+  }
 });
