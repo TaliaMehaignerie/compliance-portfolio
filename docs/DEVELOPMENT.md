@@ -32,6 +32,7 @@ Then install the secret scanner (gitleaks 8.30.1) into the gitignored `.tools/` 
 | `npm run verify` | The launch-bar checks (see below) |
 | `npm run capture-demo` | Recapture the NIST demo frames from the live tool (see below; needs network) |
 | `npm run gate` | `npm run check`, `npm test` and `npm run verify` in turn, stopping at the first failure: the one command for "is it ready" |
+| `npm run launch` | The launch pass: `npm run check`, `npm test` and `npm run verify -- --launch` in turn (see Launch pass below) |
 | `npm test` | Builds, serves `astro preview` on port 4322 and runs the Playwright shell tests (one-time: `npx playwright install chromium`) |
 
 Build under a subpath with `BASE=/portfolio/ npm run build`. In Git Bash on Windows, prefix `MSYS_NO_PATHCONV=1` so the shell does not rewrite the path. In PowerShell: `$env:BASE='/portfolio/'; npm run build; Remove-Item Env:BASE`.
@@ -53,6 +54,10 @@ It writes 390px-phone, reduced-motion and JS-off screenshots of every page to `v
 **A passing `npm run gate` (types, tests and verify) plus manual testing on a real phone is required before any deploy.** Verify cannot judge layout, feel or copy.
 
 Flags live in `src/config/flags.ts`; each is set to `true` in the story that builds its first piece (the scenery in 3.1, the cat in 4.1, the easter egg in 5.1) and the all-flags-off build in `npm run verify` keeps removal honest. The build fails if `easterEgg` is true while `cat` is false.
+
+## Launch pass
+
+`npm run verify -- --launch` (or `npm run launch`, which runs the type check and the tests first) adds two steps to verify, over the default build's pages and files and the checklist in `docs/`: it fails on any `[TAL: ...]` text in a built page, on a built file named for a placeholder (the About photo, `about-photo-placeholder`), on an empty sound file (the committed `purr.mp3` is zero bytes until the real clip is put there), and on any row of `docs/LAUNCH-CHECKLIST.md` with no `YYYY-MM-DD` date or no devices / notes. A plain `npm run verify` skips these steps, so the private build stays green; any other option (a mistyped `--lauch`, say) is an error, never a quiet plain run. The "Verify passes" row is the record of the run itself, so write its date before you run and fix and re-run if it fails. The checks are `tests/verify/lib/launch.ts`, unit-tested in `tests/verify/lib.spec.ts`. Recapturing the demo frames and the real-phone pass are done by hand and recorded in the checklist.
 
 ## NIST demo frames
 

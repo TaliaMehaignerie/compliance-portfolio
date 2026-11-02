@@ -1,6 +1,6 @@
 // Unit tests for the pure checks in lib/: a failing fixture and a passing fixture for each
 // I/O matrix row of Story 1.3.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
@@ -9,6 +9,7 @@ import { resolveFlags } from '../../src/config/flags.ts';
 import { contrastFailures, contrastRatio, type RawImage } from './lib/contrast.ts';
 import { findGitleaks, runGitleaks } from './lib/gitleaks.ts';
 import { metadataFailures, scanImages } from './lib/images.ts';
+import { checklistItems, checklistPath, checklistProblems, emptyAudioProblems, launchProblems, launchRequested, placeholderFileProblems, placeholderProblems } from './lib/launch.ts';
 import { checkExternalLink, checkInternalLinks, externalLinks, extractLinks, type SiteFiles } from './lib/links.ts';
 import { listPages } from './lib/files.ts';
 import { collectOutcomes, type PlaywrightSuite } from './lib/report.ts';
@@ -599,5 +600,125 @@ test.describe('the firefly exception', () => {
     expect(fireflySizeProblems(Array(13).fill(ok))).toEqual(['13 fireflies, over the limit of 12']);
     expect(fireflySizeProblems([ok, { core: 5, glow: 11 }])).toEqual(['firefly 2 has a core of 5px, over 4px']);
     expect(fireflySizeProblems([{ core: 4, glow: 13 }])).toEqual(['firefly 1 has a glow of 13px, over 12px']);
+  });
+});
+
+test.describe('the launch run', () => {
+  test('a [TAL: …] placeholder in a page fails, naming the page and how it starts; clean pages pass', () => {
+    const long = `[TAL: ${'a long instruction '.repeat(6)}]`;
+    const problems = placeholderProblems([
+      { path: 'dist/about/index.html', text: `<p>${long}</p><p>[TAL: short]</p>` },
+      { path: 'dist/index.html', text: '<p>All three projects are about one fictional company.</p>' },
+    ]);
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toContain('dist/about/index.html');
+    expect(problems[0]).toContain('…');
+    expect(problems[1]).toContain('[TAL: short]');
+    expect(placeholderProblems([{ path: 'dist/index.html', text: '<p>[not a placeholder] and TAL: nor this</p>' }])).toEqual([]);
+  });
+
+  test('a placeholder in another case or spacing, or over several lines, is still found, and its excerpt is one line', () => {
+    const problems = placeholderProblems([{ path: 'dist/a.html', text: '[tal: lower] [ TAL : spaced ] [TAL:\n  split\n  over lines]' }]);
+    expect(problems).toHaveLength(3);
+    expect(problems[2]).toContain('[TAL: split over lines]');
+    expect(problems.every((p) => !p.includes('\n'))).toBe(true);
+  });
+
+  test('the option is --launch and nothing else: a mistyped one is an error, not a plain run', () => {
+    expect(launchRequested([])).toBe(false);
+    expect(launchRequested(['--launch'])).toBe(true);
+    expect(() => launchRequested(['--lauch'])).toThrow(/--lauch/);
+    expect(() => launchRequested(['--launch', 'extra'])).toThrow(/extra/);
+  });
+
+  test('a file named for a placeholder fails; the real photo and other names do not', () => {
+    expect(placeholderFileProblems(['_astro/about-photo-placeholder.DkE2.webp', 'og.png'])).toHaveLength(1);
+    expect(placeholderFileProblems(['_astro/about-photo.DkE2.webp', 'placeholders/photo.webp'])).toEqual([]);
+    // Only images count: a script or style that happens to have the word in its name does not.
+    expect(placeholderFileProblems(['_astro/Placeholder.abc.js', '_astro/input-placeholder.css'])).toEqual([]);
+  });
+
+  test('an empty audio file fails; a real clip, an empty non-audio file and no audio at all pass', () => {
+    expect(emptyAudioProblems([{ path: '_astro/purr.B_SY.mp3', size: 0 }])).toHaveLength(1);
+    expect(emptyAudioProblems([{ path: '_astro/purr.B_SY.mp3', size: 48_000 }])).toEqual([]);
+    expect(emptyAudioProblems([{ path: '_astro/empty.txt', size: 0 }])).toEqual([]);
+    expect(emptyAudioProblems([])).toEqual([]);
+  });
+
+  const row = (item: string, date: string, notes: string) => `| ${item} | how | ${date} | ${notes} |`;
+  const filled = checklistItems.map(({ name }) => row(name, '2026-11-20', 'iPhone 15, Pixel 8')).join('\n');
+  const header = '| Launch-bar item | How it is checked | Date | Devices / notes |\n| --- | --- | --- | --- |\n';
+
+  test('a missing checklist fails', () => {
+    expect(checklistProblems(null)).toHaveLength(1);
+  });
+
+  test('a filled checklist passes, whatever the case of the item names and the line endings', () => {
+    expect(checklistProblems(`${header}${filled}\n`)).toEqual([]);
+    expect(checklistProblems(`# Launch\n\n${header}${filled.toUpperCase()}\n`.replaceAll('\n', '\r\n'))).toEqual([]);
+  });
+
+  test('an impossible date, filler notes, a duplicate row and a row in bold are each handled', () => {
+    const base = checklistItems.map(({ name }) => row(name, '2026-11-20', 'iPhone 15')).join('\n');
+    const withRow = (find: string, replace: string) => `${header}${base.replace(find, replace)}\n`;
+    expect(checklistProblems(withRow('| verify passes | how | 2026-11-20 |', '| verify passes | how | 2026-13-45 |'))).toHaveLength(1);
+    expect(checklistProblems(withRow('| verify passes | how | 2026-11-20 |', '| verify passes | how | 2026-02-30 |'))).toHaveLength(1);
+    for (const notes of ['-', 'TBD', 'todo', '...']) {
+      expect(checklistProblems(withRow('| text contrast | how | 2026-11-20 | iPhone 15 |', `| text contrast | how | 2026-11-20 | ${notes} |`)), notes).toHaveLength(1);
+    }
+    expect(checklistProblems(`${header}${base}\n${row('Verify passes', '2026-11-21', 'laptop')}\n`)).toEqual([expect.stringContaining('more than one row for "verify passes"')]);
+    expect(checklistProblems(withRow('| verify passes |', '| **Verify passes** |'))).toEqual([]);
+    expect(checklistProblems(withRow('| real phones |', '| `Real phones` |'))).toEqual([]);
+    // Every failure says what to do.
+    expect(checklistProblems(`${header}${base.split('\n').slice(1).join('\n')}\n`)[0]).toContain('add it to the table');
+  });
+
+  test('a blank date, a malformed date, blank notes and a missing row each fail, naming the row', () => {
+    const rows = checklistItems.map(({ name }, i) => row(name, i === 0 ? '' : i === 1 ? '20 Nov' : '2026-11-20', i === 2 ? '' : 'iPhone'));
+    const problems = checklistProblems(`${header}${rows.slice(0, 8).join('\n')}\n`);
+    expect(problems).toHaveLength(4);
+    expect(problems.some((p) => p.includes('projects confirmed') && p.includes('no date'))).toBe(true);
+    expect(problems.some((p) => p.includes('NIST repo ready') && p.includes('no date'))).toBe(true);
+    expect(problems.some((p) => p.includes('verify passes') && p.includes('no devices'))).toBe(true);
+    expect(problems.some((p) => p.includes('demo matches the live tool') && p.includes('no row'))).toBe(true);
+  });
+
+  test('launchProblems reads a build and a checklist: a bad build and a blank checklist fail, a clean pair passes, an empty build cannot be checked', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'launch-'));
+    const make = (name: string, files: Record<string, string | Buffer>) => {
+      const dist = join(dir, name);
+      mkdirSync(dist, { recursive: true });
+      for (const [path, body] of Object.entries(files)) {
+        mkdirSync(join(dist, path, '..'), { recursive: true });
+        writeFileSync(join(dist, path), body);
+      }
+      return dist;
+    };
+    try {
+      const checklist = join(dir, 'checklist.md');
+      const header = '| Launch-bar item | How | Date | Devices / notes |\n| --- | --- | --- | --- |\n';
+      const blank = checklistItems.map(({ name }) => `| ${name} | how | | |`).join('\n');
+      const full = checklistItems.map(({ name }) => `| ${name} | how | 2026-11-20 | Pixel 8 |`).join('\n');
+      const bad = make('bad', { 'index.html': '<p>[TAL: company name]</p>', '_astro/about-photo-placeholder.abc.webp': 'x', '_astro/purr.abc.mp3': Buffer.alloc(0) });
+      writeFileSync(checklist, header + blank);
+      const failing = launchProblems({ dist: bad, checklist });
+      expect(failing.content).toHaveLength(3);
+      expect(failing.checklist.length).toBeGreaterThan(0);
+      const clean = make('clean', { 'index.html': '<p>Hello</p>', '_astro/about-photo.abc.webp': 'x', '_astro/purr.abc.mp3': Buffer.from('audio') });
+      writeFileSync(checklist, header + full);
+      expect(launchProblems({ dist: clean, checklist })).toEqual({ content: [], checklist: [] });
+      expect(launchProblems({ dist: make('empty', {}), checklist }).content).toEqual([expect.stringContaining('no .html page')]);
+      expect(launchProblems({ dist: clean, checklist: join(dir, 'missing.md') }).checklist).toEqual([expect.stringContaining('is missing')]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the checklist file in the repo lists every required item (blank until Tal fills it in)', () => {
+    const text = readFileSync(checklistPath(process.cwd()), 'utf8');
+    const problems = checklistProblems(text);
+    expect(problems.some((p) => p.includes('no row'))).toBe(false);
+    // Blank today; once Tal has filled it in this stops holding, and that is the point.
+    expect(problems.length === 0 || problems.every((p) => /no date|no devices/.test(p))).toBe(true);
   });
 });

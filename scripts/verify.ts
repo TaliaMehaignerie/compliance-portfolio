@@ -5,10 +5,20 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { runGitleaks } from '../tests/verify/lib/gitleaks.ts';
+import { checklistPath, launchProblems, launchRequested } from '../tests/verify/lib/launch.ts';
 import { collectOutcomes, reportErrors, stripAnsi, type PlaywrightSuite } from '../tests/verify/lib/report.ts';
 import { targets } from '../tests/verify/lib/targets.ts';
 
 const root = process.cwd();
+
+// `--launch` adds the launch checks (below); any other option is refused before anything is built.
+let launch = false;
+try {
+  launch = launchRequested(process.argv.slice(2));
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(2);
+}
 const reportFile = join(root, 'test-results', 'verify-report.json');
 const screenshotsDir = join(root, 'verify-screenshots');
 
@@ -55,6 +65,19 @@ for (const { name, target, env } of builds) {
 // --- secrets --------------------------------------------------------------------------------
 const scanFolders = ['src', 'public', 'scripts', 'tests', ...Object.values(targets).map((t) => t.dir)];
 record('Secrets: gitleaks', runGitleaks(root, scanFolders));
+
+// --- launch run -----------------------------------------------------------------------------
+// `npm run verify -- --launch` adds what must be gone before the site goes public: placeholder copy, the
+// placeholder About photo, an empty sound file and a blank launch checklist. A plain run skips them.
+if (!launch) {
+  skip('Launch: placeholders, photo, sound and checklist', 'not a launch run: use `npm run verify -- --launch`');
+} else if (!buildsOk) {
+  skip('Launch: placeholders, photo, sound and checklist', 'a build failed');
+} else {
+  const found = launchProblems({ dist: join(root, targets.default.dir), checklist: checklistPath(root) });
+  record('Launch: placeholder copy, photo and sound', found.content);
+  record('Launch: checklist filled in', found.checklist);
+}
 
 // --- Playwright checks ----------------------------------------------------------------------
 if (!buildsOk) {

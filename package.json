@@ -14,6 +14,7 @@
     "test": "playwright test",
     "verify": "node scripts/verify.ts",
     "gate": "npm run check && npm test && npm run verify",
+    "launch": "npm run check && npm test && npm run verify -- --launch",
     "capture-demo": "node scripts/capture-demo.ts"
   },
   "dependencies": {
