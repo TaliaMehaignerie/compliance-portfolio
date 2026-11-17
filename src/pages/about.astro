@@ -1,6 +1,5 @@
 ---
-// About. Every piece of copy Tal has not written yet is a bracketed [TAL: ...] placeholder, and
-// the photo is a neutral stand-in. Each section owns a fresh seen set, so a [[term]] marker is a
+// About. Every piece of copy Tal has not written yet is a bracketed [TAL: ...] placeholder. Each section owns a fresh seen set, so a [[term]] marker is a
 // toggletip only at its first use in that section.
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -11,7 +10,7 @@ import Egg from 'flourish:egg';
 import RichText from '../components/RichText.astro';
 import { getCollection } from 'astro:content';
 import type { Glossary } from '../config/term-markup.ts';
-import photo from '../assets/about-photo-placeholder.png';
+import photo from '../assets/about-photo.jpg';
 
 const glossary: Glossary = new Map((await getCollection('glossary')).map((entry) => [entry.data.id, entry.data]));
 
@@ -50,7 +49,7 @@ const decisions = [
         <div class="about-intro__photo">
           <Image
             src={photo}
-            alt="Placeholder portrait: a plain head-and-shoulders silhouette that stands in until I add a photo of me."
+            alt="Portrait of Talia Mehaignerie: long brown hair, a black blazer and a cream shirt, outdoors in front of soft green foliage."
             width={440}
             height={550}
             loading="eager"

@@ -197,11 +197,13 @@ test.describe('about page: wide', () => {
     expect(await page.locator('main').innerText()).not.toMatch(/\[\[|\]\]/);
   });
 
-  test('photo: built through the asset pipeline with alt text saying it is a placeholder', async ({ page }) => {
+  test('photo: built through the asset pipeline, with alt text that describes the picture', async ({ page }) => {
     const img = page.locator('.about-intro__photo img');
     await expect(img).toHaveCount(1);
     expect(await img.getAttribute('src')).toMatch(/\/_astro\//);
-    expect(await img.getAttribute('alt')).toMatch(/placeholder/i);
+    const alt = (await img.getAttribute('alt')) ?? '';
+    expect(alt.length).toBeGreaterThan(30);
+    expect(alt).not.toMatch(/placeholder|stand-in|silhouette/i);
     expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
   });
 
@@ -245,9 +247,9 @@ test.describe('about page: phone', () => {
   });
 });
 
-test('the photo source is an 880x1100 PNG with no EXIF or XMP, and the built copy has none either', async () => {
-  const meta = await sharp(join(process.cwd(), 'src', 'assets', 'about-photo-placeholder.png')).metadata();
-  expect([meta.format, meta.width, meta.height]).toEqual(['png', 880, 1100]);
+test('the photo source is an 880x1100 JPEG with no EXIF or XMP, and the built copy has none either', async () => {
+  const meta = await sharp(join(process.cwd(), 'src', 'assets', 'about-photo.jpg')).metadata();
+  expect([meta.format, meta.width, meta.height]).toEqual(['jpeg', 880, 1100]);
   expect(meta.exif).toBeUndefined();
   expect(meta.xmp).toBeUndefined();
 
