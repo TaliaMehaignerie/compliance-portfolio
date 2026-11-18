@@ -50,6 +50,9 @@ test.describe('manage project card', () => {
     await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
     await expect(section.locator('.project__decision')).toContainText(shown(data.decision.point), { useInnerText: true });
     await expect(section.locator('.project__decision')).toContainText(shown(data.decision.why), { useInnerText: true });
+    // The decision is plain paragraph text: no label above it.
+    await expect(section.locator('.project__decision')).not.toContainText(/decision I.d point to/i);
+    await expect(section.locator('.project__decision-label')).toHaveCount(0);
     await expect(section.locator('.project__stack')).toHaveText(shown(data.stack), { useInnerText: true });
 
     const tops = await section.evaluate((el) => {

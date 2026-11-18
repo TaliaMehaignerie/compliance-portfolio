@@ -1,15 +1,16 @@
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
+import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { pageUrl, targets } from './lib/targets.ts';
 
 // Story 7.1: the NIST demo never holds the page. In the built site, with the pointer outside the demo the page scrolls
-// past it and the beat never changes; the beat moves only by the buttons, the arrow keys, the wheel while the pointer
-// is over the stage (passing through to the page at both ends) and, on touch, a sideways swipe.
+// past it and the beat never changes; the beat moves only by the buttons, the arrow keys and, on touch, a sideways
+// swipe. The wheel over the stage scrolls the page like anywhere else.
 
 const laptop = { width: 1280, height: 800 };
 const phone = { width: 390, height: 844 };
-const beatCount = 7;
+const beatCount = 8;
 
 async function open(page: Page) {
   await page.goto(pageUrl(targets.default, ''), { waitUntil: 'networkidle' });
@@ -45,31 +46,28 @@ test('scrolling with the pointer outside the demo passes it and never changes th
   await context.close();
 });
 
-test('the wheel over the stage steps one beat per flick, and passes through to the page at both ends', async ({ browser }) => {
+test('the wheel over the stage scrolls the page and never steps the demo, on any beat', async ({ browser }) => {
   const context = await browser.newContext({ viewport: laptop });
   const page = await context.newPage();
   await open(page);
   await page.locator('[data-demo-stage] .demo__stage-shot').hover();
   const y = await scrollY(page);
-  await page.mouse.wheel(0, 100);
-  await expect.poll(() => beat(page)).toBe(1);
-  expect(await scrollY(page)).toBe(y);
-  // At the first beat, scrolling up leaves the demo.
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, -100);
-  await expect.poll(() => beat(page)).toBe(0);
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, -200);
-  await expect.poll(() => scrollY(page)).toBeLessThan(y);
-  // At the last beat, scrolling down leaves it too.
+  await page.mouse.wheel(0, 150);
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(y);
+  expect(await beat(page)).toBe(0);
+  // On a middle beat, and on the last, in either direction.
   await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
-  while ((await beat(page)) < beatCount - 1) await next(page).click();
-  await page.locator('[data-demo-stage] .demo__stage-shot').hover();
-  const end = await scrollY(page);
-  await page.waitForTimeout(300);
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => scrollY(page)).toBeGreaterThan(end);
-  expect(await beat(page)).toBe(beatCount - 1);
+  for (const target of [3, beatCount - 1]) {
+    while ((await beat(page)) < target) await next(page).click();
+    await page.locator('[data-demo-stage] .demo__stage-shot').hover();
+    for (const delta of [150, -150]) {
+      const before = await scrollY(page);
+      await page.mouse.wheel(0, delta);
+      await expect.poll(() => scrollY(page)).not.toBe(before);
+      expect(await beat(page), `after a wheel of ${delta} on beat ${target + 1}`).toBe(target);
+    }
+    await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+  }
   await context.close();
 });
 
@@ -134,8 +132,10 @@ test('the stage at 390px fits the window and its screenshots are written for a l
   await open(page);
   const outDir = join(process.cwd(), 'verify-screenshots');
   mkdirSync(outDir, { recursive: true });
-  for (const [name, steps] of [['first-beat', 0], ['hard-block', 2]] as const) {
-    for (let i = 0; i < steps; i++) await next(page).click();
+  for (const [name, steps] of [['first-beat', 0], ['hard-block', demoBeatIds.indexOf('hard-block')]] as const) {
+    // The presses are counted from the first beat, so each pass is the next beat it needs to reach.
+    while ((await beat(page)) < steps) await next(page).click();
+    if (name === 'hard-block') await expect(page.locator('[data-demo-stage] ol.demo__tracker [aria-current="step"]')).toContainText('Hard block');
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const fit = await page.evaluate(() => {
       const stage = document.querySelector('[data-demo-stage]')!.getBoundingClientRect();

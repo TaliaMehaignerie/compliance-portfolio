@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { demoBeatIds, frameFileName, staleFrames, validateManifest, type DemoManifest } from '../../src/config/demo-beats.ts';
-import { checkDashboardRose, checkHardBlock, checkSecondOdpDecided, checkStatusAdvanced, parseCompliantCount } from '../../scripts/lib/beat-checks.ts';
+import { checkDashboardRose, checkHardBlock, checkOverview, checkSecondOdpDecided, overviewParts, checkStatusAdvanced, parseCompliantCount } from '../../scripts/lib/beat-checks.ts';
 import { assertDeploymentLive, assertSameDeployment, fetchDeployedSha, parseNewestDeployment } from '../../scripts/lib/deployed-sha.ts';
 import { findSensitive } from '../../scripts/lib/sensitive-text.ts';
 import { recoverInterruptedSwap, swapFolder } from '../../scripts/lib/swap-folder.ts';
@@ -49,16 +49,16 @@ test.describe('validateManifest', () => {
   test('names a frame file that is not in the folder', () => {
     const manifest = goodManifest();
     const folder = folderOf(manifest).filter((f) => !f.includes('evidence-recorded'));
-    expect(validateManifest(manifest, folder).join('\n')).toContain('06-evidence-recorded.png, which is not in src/assets/demo/');
+    expect(validateManifest(manifest, folder).join('\n')).toContain('07-evidence-recorded.png, which is not in src/assets/demo/');
   });
 
   test('names a swapped or duplicated frame', () => {
     const manifest = goodManifest();
     const folder = folderOf(manifest); // the folder as capture wrote it
-    manifest.frames[2]!.file = manifest.frames[0]!.file;
+    manifest.frames[3]!.file = manifest.frames[0]!.file;
     const text = validateManifest(manifest, folder).join('\n');
-    expect(text).toContain('expected 03-hard-block.png (swapped or duplicated frame)');
-    expect(text).toContain('03-hard-block.png is not in the manifest');
+    expect(text).toContain('expected 04-hard-block.png (swapped or duplicated frame)');
+    expect(text).toContain('04-hard-block.png is not in the manifest');
   });
 
   test('rejects a date that is not a real calendar day', () => {
@@ -88,15 +88,16 @@ test.describe('validateManifest', () => {
   test('names the frames captured from another tool commit than the deployed one', () => {
     const manifest = goodManifest();
     expect(staleFrames(manifest.frames, sha)).toEqual([]);
-    manifest.frames[4]!.toolSha = 'c'.repeat(40);
+    manifest.frames[5]!.toolSha = 'c'.repeat(40);
     expect(staleFrames(manifest.frames, sha)).toEqual(['status-advances']);
-    expect(staleFrames(manifest.frames, 'c'.repeat(40))).toHaveLength(6);
+    expect(staleFrames(manifest.frames, 'c'.repeat(40))).toHaveLength(7);
   });
 
   test('keeps the beat order the demo plays in', () => {
-    expect(demoBeatIds).toHaveLength(7);
-    expect(demoBeatIds[2]).toBe('hard-block');
-    expect(frameFileName(2, 'hard-block')).toBe('03-hard-block.png');
+    expect(demoBeatIds).toHaveLength(8);
+    expect(demoBeatIds[0]).toBe('overview');
+    expect(demoBeatIds[3]).toBe('hard-block');
+    expect(frameFileName(3, 'hard-block')).toBe('04-hard-block.png');
   });
 });
 
@@ -247,6 +248,15 @@ test.describe('swapFolder and recoverInterruptedSwap', () => {
 
 test.describe('beat checks', () => {
   const blocked = { gateVisible: true, gateText: 'Cannot mark compliant: 1 of 2 parameters still unreviewed in the Moderate baseline.', saveDisabled: true, summary: '1 of 2 parameters set · status not recorded' };
+
+  test('the overview needs the home page title, the ODP explainer and all four steps, whatever the apostrophes', () => {
+    const page = [...overviewParts, 'Browse the catalog'].join(' / ');
+    expect(checkOverview(page)).toBeUndefined();
+    expect(checkOverview(page.replace("What's an ODP?", 'What’s an ODP?'))).toBeUndefined();
+    expect(checkOverview(page.replace('How it works', ''))).toContain('"How it works"');
+    expect(checkOverview(page.replace('Track progress and export', '').replace('Choose your baseline', ''))).toContain('"Choose your baseline", "Track progress and export"');
+    expect(checkOverview('404 not found')).toContain('does not show');
+  });
 
   test('hard block holds only when the tool refuses and the status stays put', () => {
     expect(checkHardBlock(blocked)).toBeUndefined();

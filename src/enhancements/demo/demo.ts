@@ -1,9 +1,9 @@
 // The NIST demo as a stage the reader steps through. It enhances the static sequence in place: the
 // original bar and list stay in the page, not displayed (demo.css), and a stage with one frame, its
 // caption and a tracker is put in front of them. The reader moves it on when they choose to: the
-// "Previous step" and "Next step" buttons, ArrowLeft and ArrowRight while focus is in the stage, the wheel
-// while the pointer is over it, and a sideways swipe on touch. Scrolling the page never changes the beat,
-// and the page scrolls past the stage like any other block. Beats come only from the static DOM; this
+// "Previous step" and "Next step" buttons, ArrowLeft and ArrowRight while focus is in the stage, and a
+// sideways swipe on touch. The wheel and scrolling the page never change the beat, and the page scrolls
+// past the stage like any other block. Beats come only from the static DOM; this
 // module imports no content data. `data-demo-ready` is set last, once the stage is built; any failure
 // undoes everything.
 import { demoFinalBeatEvent } from '../events.ts';
@@ -13,11 +13,6 @@ const barText = 'Demo of the live tool · step through it';
 const hardBlockId = 'hard-block';
 // The final-beat event is sent only once the reader has stayed on the last beat this long.
 const finalDwellMs = 600;
-// One flick of the wheel is one beat: about this much movement steps, and the stage then ignores the wheel
-// until it has been quiet this long, so the tail of the flick (a trackpad keeps sending for a while) does not
-// step again or scroll the page.
-const wheelStepPx = 60;
-const wheelQuietMs = 150;
 // A swipe: at least this far, and mostly sideways.
 const swipePx = 40;
 const swipeRatio = 1.5;
@@ -109,7 +104,7 @@ export function enhance(root: HTMLElement): () => void {
     // Every frame is present and only the current one is shown, so a beat change swaps no source.
     const shot = element('div', 'demo__stage-shot');
     // The copies stay lazy images: the stage is built at load, and a reader who never reaches the demo should
-    // not pay for seven large screenshots. Once the reader steps, the beats on either side of the one shown (and
+    // not pay for eight large screenshots. Once the reader steps, the beats on either side of the one shown (and
     // the one after) are fetched, so Previous, Next and Skip demo do not show an empty frame.
     const images = beats.map(({ image }) => {
       const copy = image.cloneNode(true) as HTMLImageElement;
@@ -193,44 +188,6 @@ export function enhance(root: HTMLElement): () => void {
       else if (event.key === 'ArrowRight' && go(1)) event.preventDefault();
     };
 
-    // The wheel, only while the pointer is over the stage (the event is the stage's own). At the first beat
-    // scrolling up, and at the last beat scrolling down, nothing is prevented and the page scrolls: the stage
-    // is never a trap. A flick that has just stepped is swallowed to its end.
-    let wheelSum = 0;
-    let wheelLocked = false;
-    let wheelTimer = 0;
-    const settleWheel = () => {
-      window.clearTimeout(wheelTimer);
-      wheelTimer = window.setTimeout(() => {
-        wheelLocked = false;
-        wheelSum = 0;
-      }, wheelQuietMs);
-    };
-    const onWheel = (event: WheelEvent) => {
-      // A pinch to zoom arrives as a wheel with Ctrl held.
-      if (event.ctrlKey) return;
-      // A mouse in line mode (Firefox) sends about 3 lines a notch; 40px a line makes a notch a step, as 100px is in pixel mode.
-      const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? built.clientHeight : 1;
-      const delta = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * scale;
-      if (delta === 0) return;
-      if (wheelLocked) {
-        event.preventDefault();
-        settleWheel();
-        return;
-      }
-      const direction = delta > 0 ? 1 : -1;
-      if ((direction > 0 && current === last) || (direction < 0 && current === 0)) return;
-      event.preventDefault();
-      if (Math.sign(wheelSum) !== direction) wheelSum = 0;
-      wheelSum += delta;
-      if (Math.abs(wheelSum) >= wheelStepPx) {
-        wheelSum = 0;
-        go(direction);
-        wheelLocked = true;
-      }
-      settleWheel();
-    };
-
     // A swipe, from touch or a pen (not a mouse drag). `touch-action: pan-y` in demo.css leaves vertical
     // scrolling to the browser.
     let swipe: { id: number; x: number; y: number } | null = null;
@@ -278,7 +235,6 @@ export function enhance(root: HTMLElement): () => void {
     previous.addEventListener('click', onPrevious);
     next.addEventListener('click', onNext);
     built.addEventListener('keydown', onKey);
-    built.addEventListener('wheel', onWheel, { passive: false });
     built.addEventListener('pointerdown', onPointerDown);
     built.addEventListener('pointerup', onPointerUp);
     built.addEventListener('pointercancel', onPointerCancel);
@@ -286,7 +242,6 @@ export function enhance(root: HTMLElement): () => void {
     stopListening = () => {
       window.clearTimeout(dwellTimer);
       window.clearTimeout(liveTimer);
-      window.clearTimeout(wheelTimer);
     };
     beatNow = () => current;
   } catch {

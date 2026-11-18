@@ -1,54 +1,61 @@
 {
-  "runId": "20261022T203406Z",
+  "runId": "20261118T220707Z",
   "frames": [
     {
-      "beat": "odp-decided",
-      "file": "01-odp-decided.png",
-      "runId": "20261022T203406Z",
+      "beat": "overview",
+      "file": "01-overview.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
+    },
+    {
+      "beat": "odp-decided",
+      "file": "02-odp-decided.png",
+      "runId": "20261118T220707Z",
+      "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
+      "captured": "2026-11-18"
     },
     {
       "beat": "value-in-text",
-      "file": "02-value-in-text.png",
-      "runId": "20261022T203406Z",
+      "file": "03-value-in-text.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     },
     {
       "beat": "hard-block",
-      "file": "03-hard-block.png",
-      "runId": "20261022T203406Z",
+      "file": "04-hard-block.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     },
     {
       "beat": "second-odp-decided",
-      "file": "04-second-odp-decided.png",
-      "runId": "20261022T203406Z",
+      "file": "05-second-odp-decided.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     },
     {
       "beat": "status-advances",
-      "file": "05-status-advances.png",
-      "runId": "20261022T203406Z",
+      "file": "06-status-advances.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     },
     {
       "beat": "evidence-recorded",
-      "file": "06-evidence-recorded.png",
-      "runId": "20261022T203406Z",
+      "file": "07-evidence-recorded.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     },
     {
       "beat": "dashboard-rises",
-      "file": "07-dashboard-rises.png",
-      "runId": "20261022T203406Z",
+      "file": "08-dashboard-rises.png",
+      "runId": "20261118T220707Z",
       "toolSha": "02e29d33e9a0ee3f60321aea0e20a6e5c1c92bc0",
-      "captured": "2026-10-22"
+      "captured": "2026-11-18"
     }
   ]
 }

@@ -80,7 +80,7 @@ test.describe('project sections', () => {
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
     await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
-    // The only images in the shell are the demo's seven frames (Story 2.2); the built stage holds copies of them.
+    // The only images in the shell are the demo's eight frames (Story 2.2); the built stage holds copies of them.
     await expect(section.locator('dl')).toHaveCount(0);
     await expect(section.locator('[data-demo-root] > [data-demo-steps] img')).toHaveCount(demoBeatIds.length);
   });

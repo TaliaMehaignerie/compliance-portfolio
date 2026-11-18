@@ -62,15 +62,15 @@ test.describe('validateDemoBeats', () => {
   });
 
   test('rejects a missing beat', () => {
-    expect(validateDemoBeats(seed.slice(0, 6)).join('\n')).toContain('expected 7 beats, found 6');
+    expect(validateDemoBeats(seed.slice(0, 6)).join('\n')).toContain('expected 8 beats, found 6');
   });
 
   test('rejects a duplicate and swapped beats', () => {
     const duplicate = [seed[0]!, ...seed.slice(0, 6)];
-    expect(validateDemoBeats(duplicate).join('\n')).toContain('beat 2 must be "value-in-text"');
+    expect(validateDemoBeats(duplicate).join('\n')).toContain('beat 2 must be "odp-decided"');
     const swapped = [...seed];
     [swapped[0], swapped[1]] = [swapped[1]!, swapped[0]!];
-    expect(validateDemoBeats(swapped).join('\n')).toContain('beat 1 must be "odp-decided"');
+    expect(validateDemoBeats(swapped).join('\n')).toContain('beat 1 must be "overview"');
   });
 
   test('rejects a hard-block label that is not "Hard block"', () => {
@@ -132,14 +132,14 @@ test.describe('static demo sequence', () => {
       return { bg: probe('backgroundColor', 'var(--color-surface-sunken)'), radius: probe('borderRadius', 'var(--radius-xl)') };
     });
     expect(s).toMatchObject({ bg: resolved.bg, border: '1px', radius: resolved.radius, skipWeight: '500' });
-    await expect(frame.locator('.demo__title')).toHaveText('Demo of the live tool · 7 steps');
+    await expect(frame.locator('.demo__title')).toHaveText('Demo of the live tool · 8 steps');
     await expect(frame.locator('.demo__skip')).toHaveText('Skip demo');
   });
 
-  test('seven steps in beat order, each with a label, a lazy image with alt text and its caption', async ({ page }) => {
+  test('eight steps in beat order, each with a label, a lazy image with alt text and its caption', async ({ page }) => {
     await page.goto('/');
     const steps = page.locator('[data-demo-root] ol > li');
-    await expect(steps).toHaveCount(7);
+    await expect(steps).toHaveCount(8);
     for (const [i, id] of demoBeatIds.entries()) {
       const beat = seed.find((b) => b.id === id)!;
       const step = steps.nth(i);
@@ -209,7 +209,7 @@ test.describe('static demo sequence', () => {
   test('phone: all steps present, no horizontal scroll, images inside the frame', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
-    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     const fit = await page.evaluate(() => {
       const frame = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
       const images = [...document.querySelectorAll('[data-demo-root] img')].map((i) => i.getBoundingClientRect());
@@ -232,9 +232,9 @@ test.describe('static demo sequence', () => {
 test.describe('static demo sequence, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('all seven steps and captions are in the page, and Skip demo still jumps', async ({ page }) => {
+  test('all eight steps and captions are in the page, and Skip demo still jumps', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     for (const beat of seed) await expect(page.locator(`[data-demo-beat="${beat.id}"] [data-demo-caption]`)).toHaveText(beat.caption);
     await page.locator('a.demo__skip').click();
     await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
@@ -245,9 +245,9 @@ test.describe('static demo sequence, JS off', () => {
 test.describe('static demo sequence, reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('all seven steps and captions are present', async ({ page }) => {
+  test('all eight steps and captions are present', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(7);
-    await expect(page.locator('[data-demo-caption]')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
+    await expect(page.locator('[data-demo-caption]')).toHaveCount(8);
   });
 });

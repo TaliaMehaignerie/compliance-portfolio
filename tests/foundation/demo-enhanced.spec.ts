@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { demoFinalBeatEvent, events } from '../../src/enhancements/events.ts';
 
-// Story 7.1: the demo is an ordinary block the reader steps through (buttons, arrow keys, the wheel over it,
+// Story 7.1: the demo is an ordinary block the reader steps through (buttons, arrow keys,
 // a sideways swipe); scrolling the page never changes the beat and passes the demo.
 
 type Beat = { id: string; label: string; caption: string; alt: string };
@@ -79,7 +79,7 @@ test.describe('the built demo', () => {
       ['[data-demo-root] > [data-demo-bar]', '[data-demo-root] > [data-demo-steps]'].map((s) => getComputedStyle(document.querySelector(s)!).display),
     );
     expect(shown).toEqual(['none', 'none']);
-    await expect(page.locator('[data-demo-root] > [data-demo-steps] > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] > [data-demo-steps] > li')).toHaveCount(8);
   });
 
   test('is an ordinary block: not sticky, between 560px and 800px tall, and the page is far shorter than with the static list', async ({ page }) => {
@@ -132,31 +132,28 @@ test.describe('the built demo', () => {
     }
   });
 
-  test('the wheel over the stage steps one beat per flick and the page stays still', async ({ page }) => {
+  test('the wheel over the stage never steps the demo: the page scrolls and the event is left alone', async ({ page }) => {
     await enhanced(page);
     await overStage(page);
     const y = await scrollY(page);
-    await page.mouse.wheel(0, 100);
-    await expect.poll(() => currentIndex(page)).toBe(1);
-    // The tail of the same flick: more events a few ms apart do nothing and do not scroll the page.
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       await page.mouse.wheel(0, 100);
-      await page.waitForTimeout(20);
+      await page.waitForTimeout(60);
     }
-    expect(await currentIndex(page)).toBe(1);
-    expect(await scrollY(page)).toBe(y);
-    // A new flick, after the wheel has been quiet.
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(y);
+    expect(await currentIndex(page)).toBe(0);
+    // On a middle beat too, in either direction, and sideways: not one of them is cancelled or steps it.
+    await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
+    await nextButton(page).click();
+    await nextButton(page).click();
+    const notPrevented = await page.locator('[data-demo-stage] .demo__stage-shot').evaluate((el) =>
+      [{ deltaY: 100 }, { deltaY: -100 }, { deltaX: 90, deltaY: 5 }, { deltaX: -90, deltaY: 5 }, { deltaY: 3, deltaMode: 1 }].map((init) =>
+        el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })),
+      ),
+    );
+    expect(notPrevented).toEqual([true, true, true, true, true]);
     await page.waitForTimeout(300);
-    await page.mouse.wheel(0, 100);
-    await expect.poll(() => currentIndex(page)).toBe(2);
-    await page.waitForTimeout(300);
-    await page.mouse.wheel(0, -100);
-    await expect.poll(() => currentIndex(page)).toBe(1);
-    expect(await scrollY(page)).toBe(y);
-    // Small deltas add up to a step.
-    await page.waitForTimeout(300);
-    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 20);
-    await expect.poll(() => currentIndex(page)).toBe(2);
+    expect(await currentIndex(page)).toBe(2);
   });
 
   test('at the first beat scrolling up, and at the last scrolling down, the page scrolls: the stage is not a trap', async ({ page }) => {
@@ -174,40 +171,6 @@ test.describe('the built demo', () => {
     await page.mouse.wheel(0, 300);
     await expect.poll(() => scrollY(page)).toBeGreaterThan(bottom);
     expect(await currentIndex(page)).toBe(beats.length - 1);
-  });
-
-  test('a flick that steps onto the last beat is swallowed to its end, and Ctrl+wheel is left to zoom', async ({ page }) => {
-    await enhanced(page);
-    for (let i = 0; i < beats.length - 2; i++) await nextButton(page).click();
-    await overStage(page);
-    const y = await scrollY(page);
-    await page.waitForTimeout(300);
-    await page.mouse.wheel(0, 100);
-    await expect.poll(() => currentIndex(page)).toBe(beats.length - 1);
-    for (let i = 0; i < 5; i++) {
-      await page.mouse.wheel(0, 100);
-      await page.waitForTimeout(20);
-    }
-    expect(await scrollY(page)).toBe(y);
-    await page.waitForTimeout(300);
-    await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -100);
-    await page.keyboard.up('Control');
-    expect(await currentIndex(page)).toBe(beats.length - 1);
-  });
-
-  test('a line-mode wheel notch (Firefox) and a sideways trackpad swipe step the demo too', async ({ page }) => {
-    await enhanced(page);
-    const wheel = (init: { deltaX?: number; deltaY?: number; deltaMode?: number }) =>
-      page.locator('[data-demo-stage] .demo__stage-shot').evaluate((el, i) => el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ...i })), init);
-    await wheel({ deltaY: 3, deltaMode: 1 });
-    await expect.poll(() => currentIndex(page)).toBe(1);
-    await page.waitForTimeout(300);
-    await wheel({ deltaX: 90, deltaY: 5 });
-    await expect.poll(() => currentIndex(page)).toBe(2);
-    await page.waitForTimeout(300);
-    await wheel({ deltaX: -90, deltaY: 5 });
-    await expect.poll(() => currentIndex(page)).toBe(1);
   });
 
   test('a held arrow key steps once, not through every beat', async ({ page }) => {
@@ -240,12 +203,12 @@ test.describe('the built demo', () => {
   test('the stage\'s screenshots stay lazy until the reader steps, then the beats around the one shown are fetched', async ({ page }) => {
     await enhanced(page);
     const loading = () => page.locator('[data-demo-stage] .demo__stage-shot img').evaluateAll((els) => els.map((el) => (el as HTMLImageElement).loading));
-    expect(await loading()).toEqual(Array(7).fill('lazy'));
+    expect(await loading()).toEqual(Array(8).fill('lazy'));
     await nextButton(page).click();
-    await expect.poll(loading).toEqual(['eager', 'eager', 'eager', 'eager', 'lazy', 'lazy', 'lazy']);
+    await expect.poll(loading).toEqual(['eager', 'eager', 'eager', 'eager', 'lazy', 'lazy', 'lazy', 'lazy']);
     await page.locator('[data-demo-stage] a.demo__skip').click();
-    await expect.poll(async () => (await loading())[6]).toBe('eager');
-    expect((await loading())[5]).toBe('eager');
+    await expect.poll(async () => (await loading())[7]).toBe('eager');
+    expect((await loading())[6]).toBe('eager');
   });
 
   test('on a phone the stage is the same height on every beat, whatever the frame\'s shape', async ({ page }) => {
@@ -310,12 +273,12 @@ test.describe('the built demo', () => {
 
   test('tracker: labelled list, one current step at weight 600, done and pending marks, coral only on Hard block', async ({ page }) => {
     await enhanced(page);
-    await nextButton(page).click();
-    await nextButton(page).click();
-    await expect.poll(() => currentIndex(page)).toBe(2);
+    const hardBlock = demoBeatIds.indexOf('hard-block');
+    for (let i = 0; i < hardBlock; i++) await nextButton(page).click();
+    await expect.poll(() => currentIndex(page)).toBe(hardBlock);
     const tracker = page.locator('[data-demo-stage] ol.demo__tracker');
     await expect(tracker).toHaveAttribute('aria-label', 'Demo steps');
-    await expect(tracker.locator('li')).toHaveCount(7);
+    await expect(tracker.locator('li')).toHaveCount(8);
     await expect(tracker.locator('[aria-current="step"]')).toHaveCount(1);
     const items = await tracker.locator('li').evaluateAll((els) =>
       els.map((el) => ({
@@ -325,13 +288,13 @@ test.describe('the built demo', () => {
         label: getComputedStyle(el.querySelector('[data-demo-tracker-label]')!).color,
       })),
     );
-    expect(items.map((i) => i.state)).toEqual(['done', 'done', 'current', 'pending', 'pending', 'pending', 'pending']);
-    expect(items.map((i) => i.dot)).toEqual(['●', '●', '●', '○', '○', '○', '○']);
-    expect(items.map((i) => i.weight)).toEqual(['400', '400', '600', '400', '400', '400', '400']);
+    expect(items.map((i) => i.state)).toEqual(demoBeatIds.map((_, i) => (i < hardBlock ? 'done' : i === hardBlock ? 'current' : 'pending')));
+    expect(items.map((i) => i.dot)).toEqual(demoBeatIds.map((_, i) => (i <= hardBlock ? '●' : '○')));
+    expect(items.map((i) => i.weight)).toEqual(demoBeatIds.map((_, i) => (i === hardBlock ? '600' : '400')));
     const coral = await resolveColor(page, 'var(--color-status-blocked)');
     expect(items.map((i) => i.label === coral)).toEqual(demoBeatIds.map((id) => id === 'hard-block'));
     await expect(page.locator('.demo__stage-caption')).toHaveAttribute('aria-live', 'polite');
-    await expect(page.locator('.demo__stage-caption')).toHaveText(beats[2]!.caption);
+    await expect(page.locator('.demo__stage-caption')).toHaveText(beats[hardBlock]!.caption);
   });
 
   test('the tracker label of a pending step is muted and a done step is primary', async ({ page }) => {
@@ -445,9 +408,9 @@ test.describe('the demo falls back to the static sequence', () => {
     await page.waitForTimeout(800);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(8);
     expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
-    await expect(page.locator('[data-demo-root] [data-demo-title]')).toHaveText('Demo of the live tool · 7 steps');
+    await expect(page.locator('[data-demo-root] [data-demo-title]')).toHaveText('Demo of the live tool · 8 steps');
   }
 
   test('the demo module fails to load', async ({ page }) => {
@@ -477,7 +440,7 @@ test.describe('the demo falls back to the static sequence', () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { readySet: number }).readySet)).toBe(1);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(8);
     expect(await page.locator('[data-demo-root] > [data-demo-steps]').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
   });
 
@@ -491,7 +454,7 @@ test.describe('the demo falls back to the static sequence', () => {
     await page.waitForTimeout(500);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
+    await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(8);
   });
 
   test.describe('reduced motion', () => {
@@ -511,7 +474,7 @@ test.describe('the demo falls back to the static sequence', () => {
       await page.setViewportSize(wide);
       await page.goto('/');
       await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
-      await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(7);
+      await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(8);
     });
   });
 });
@@ -589,7 +552,7 @@ test.describe('skip demo', () => {
         await page.keyboard.press('Enter');
       }
       const states = await page.locator('[data-demo-stage] ol.demo__tracker li').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
-      expect(states).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'current']);
+      expect(states).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'done', 'current']);
       await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
       await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
       await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);

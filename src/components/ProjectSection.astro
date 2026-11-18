@@ -60,7 +60,6 @@ const aiNoteId = `${project.id}-ai-note`;
           {description!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
         <p class="project__decision">
-          <span class="project__decision-label">A decision I'd point to</span>
           {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}{' '}
           {decisionWhy!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
@@ -144,17 +143,6 @@ const aiNoteId = `${project.id}-ai-note`;
   .project__decision {
     max-width: 38em;
     margin: var(--space-4) 0 0;
-  }
-
-  .project__decision-label {
-    display: block;
-    color: var(--color-text-muted);
-    font-family: var(--type-label-family);
-    font-size: var(--type-label-size);
-    font-weight: var(--type-label-weight);
-    line-height: var(--type-label-line-height);
-    letter-spacing: var(--type-label-letter-spacing);
-    text-transform: uppercase;
   }
 
   .project__stack {

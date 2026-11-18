@@ -1,5 +1,11 @@
 [
   {
+    "id": "overview",
+    "label": "Overview",
+    "caption": "I start on the tool's home page, which explains what an ODP is and sets out its four steps.",
+    "alt": "The live tool's home page. Under the title NIST SP 800-53 Browser and Compliance Workbench is a See it with sample data button, then a What's an ODP? explanation using the AC-2 account review control as its example. Below it, How it works lists four steps: Choose your baseline, Decide the parameters, Record status and evidence, and Track progress and export, each with a button."
+  },
+  {
     "id": "odp-decided",
     "label": "First parameter set",
     "caption": "I choose a value for the first parameter of AC-2(3) Disable Accounts and write down my reason.",

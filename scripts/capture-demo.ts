@@ -1,13 +1,13 @@
-// `npm run capture-demo`: drives the live NIST tool through the seven AC-2(3) demo beats in a
+// `npm run capture-demo`: drives the live NIST tool through the eight demo beats (its home page, then seven AC-2(3) steps) in a
 // fresh browser context, asserts the tool's state at every beat, scans each page for IDs and
-// secrets, and replaces src/assets/demo/ with seven cropped frames plus manifest.json.
+// secrets, and replaces src/assets/demo/ with eight cropped frames plus manifest.json.
 // The frames land in a temp folder and are swapped in only after every beat passed, so a failed
 // run leaves the previous frames untouched. Run with: node scripts/capture-demo.ts
 import { chromium, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { demoBeatIds, frameFileName, validateManifest, type DemoBeatId, type DemoManifest } from '../src/config/demo-beats.ts';
-import { checkDashboardRose, checkHardBlock, checkSecondOdpDecided, checkStatusAdvanced, parseCompliantCount } from './lib/beat-checks.ts';
+import { checkDashboardRose, checkHardBlock, checkOverview, checkSecondOdpDecided, checkStatusAdvanced, parseCompliantCount } from './lib/beat-checks.ts';
 import { assertSameDeployment, fetchDeployedSha, toolUrl } from './lib/deployed-sha.ts';
 import { findSensitive } from './lib/sensitive-text.ts';
 import { nextFolderName, prevFolderName, recoverInterruptedSwap, swapFolder } from './lib/swap-folder.ts';
@@ -118,6 +118,25 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   page.setDefaultTimeout(timeout);
   const shaBefore = await fetchDeployedSha();
 
+  const files: string[] = [];
+  const pick = async (beat: DemoBeatId, targets: Locator[]) => {
+    files.push(await shoot(page, beat, demoBeatIds.indexOf(beat), targets));
+  };
+
+  // 1. Overview: the tool's home page in a fresh session (no baseline chosen yet), from its title through the
+  // ODP explainer and the four "How it works" steps.
+  await page.goto(toolUrl);
+  await waitSettled(page);
+  const crop = [page.locator('main section.hero'), page.locator('main section.steps')];
+  for (const target of crop) {
+    const found = await target.count();
+    if (found !== 1) fail(`beat "overview": expected one ${target} on the home page, found ${found}; the tool's layout changed`);
+  }
+  // The text check reads exactly what the frame will show.
+  const overview = checkOverview((await Promise.all(crop.map((target) => target.innerText()))).join('\n'));
+  if (overview) fail(`beat "overview": ${overview}`);
+  await pick('overview', crop);
+
   // Setup (not a beat): pick the baseline, then read the dashboard count before anything is decided.
   await page.goto(`${toolUrl}review/?return=${encodeURIComponent('/NIST-800-53-browser/controls/ac-2/')}`);
   await waitSettled(page);
@@ -140,16 +159,11 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   await item.waitFor({ state: 'visible' });
   if (!/0 of 2 parameters set/i.test(await summary())) fail(`AC-2(3) did not start with 0 of 2 parameters set (summary: "${await summary()}")`);
 
-  const files: string[] = [];
-  const pick = async (beat: DemoBeatId, targets: Locator[]) => {
-    files.push(await shoot(page, beat, demoBeatIds.indexOf(beat), targets));
-  };
-
-  // 1. First ODP decided with rationale: the filled-in form, because the tool does not show the rationale afterward.
+  // 2. First ODP decided with rationale: the filled-in form, because the tool does not show the rationale afterward.
   const popover = await decideOdp(page, card, 0, false);
   await pick('odp-decided', [popover, card]);
 
-  // 2. The value fills its slot in the verbatim text.
+  // 3. The value fills its slot in the verbatim text.
   await popover.getByRole('button', { name: 'Override' }).click();
   await popover.waitFor({ state: 'hidden', timeout });
   // The value must sit inside the sentence itself, not just in the parameter list above it.
@@ -157,7 +171,7 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   if (!new RegExp(`Disable accounts within\\s+${escapeRegExp(values.odps[0]!.value)}`).test(first)) fail('beat "value-in-text": the decided value did not fill its slot in the control text');
   await pick('value-in-text', [item]);
 
-  // 3. Hard block: marking compliant with the second parameter undecided is refused.
+  // 4. Hard block: marking compliant with the second parameter undecided is refused.
   await status.selectOption('compliant');
   await card.locator('[data-status-gate]').waitFor({ state: 'visible' });
   const blocked = checkHardBlock({
@@ -169,7 +183,7 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   if (blocked) fail(`beat "hard-block": ${blocked}`);
   await pick('hard-block', [item]);
 
-  // 4. Second ODP decided (the reader first chooses another status, as the tool's message says).
+  // 5. Second ODP decided (the reader first chooses another status, as the tool's message says).
   await status.selectOption('incomplete');
   await decideOdp(page, card, 1, true);
   const second = checkSecondOdpDecided({ gateVisible: await card.locator('[data-status-gate]').isVisible(), summary: await summary() });
@@ -177,7 +191,7 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   if (!new RegExp(`inactive for\\s+${escapeRegExp(values.odps[1]!.value)}`).test(await item.innerText())) fail('beat "second-odp-decided": the second value did not fill its slot in the control text');
   await pick('second-odp-decided', [item]);
 
-  // 5. Status advances.
+  // 6. Status advances.
   await status.selectOption('compliant');
   await save.click();
   await card.locator('[data-status-saved]').filter({ hasText: /last updated/i }).waitFor();
@@ -185,7 +199,7 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   if (advanced) fail(`beat "status-advances": ${advanced}`);
   await pick('status-advances', [item]);
 
-  // 6. Evidence reference recorded.
+  // 7. Evidence reference recorded.
   await card.locator('[data-evidence-add]').click();
   await card.locator('[data-evidence-note]').fill(values.evidenceNote);
   await save.click();
@@ -194,7 +208,7 @@ async function run(context: BrowserContext): Promise<{ frames: DemoManifest['fra
   if ((await row.locator('[data-evidence-note]').inputValue()) !== values.evidenceNote) fail('beat "evidence-recorded": the saved evidence row does not hold the note that was typed');
   await pick('evidence-recorded', [item]);
 
-  // 7. Dashboard progress rises.
+  // 8. Dashboard progress rises.
   await page.goto(`${toolUrl}dashboard/`);
   await waitSettled(page);
   const rose = checkDashboardRose(before, await page.locator('main').innerText());

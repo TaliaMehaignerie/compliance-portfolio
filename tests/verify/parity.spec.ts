@@ -14,7 +14,7 @@ async function visibleText(browser: Browser, url: string, viewport: { width: num
   try {
     const page = await context.newPage();
     await page.goto(url, { waitUntil: 'networkidle' });
-    // The demo shows one beat at a time with JS on and all seven with it off; it has its own check below.
+    // The demo shows one beat at a time with JS on and all eight with it off; it has its own check below.
     return await page.evaluate(() => {
       document.querySelectorAll<HTMLElement>('[data-demo-root]').forEach((el) => (el.style.display = 'none'));
       return document.body.innerText;
@@ -47,7 +47,7 @@ for (const { route } of pages) {
 }
 
 // The built demo shows one beat at a time, so its words are compared beat by beat with the static sequence a reader
-// without JS gets: the same seven labels and captions, in the same order.
+// without JS gets: the same eight labels and captions, in the same order.
 for (const viewport of widths) {
   test(`the stepping demo shows the same labels and captions as the static sequence: ${viewport.width}px`, async ({ browser }) => {
     const url = pageUrl(targets.default, '');

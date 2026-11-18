@@ -16,7 +16,7 @@ const glossary = defineCollection({
   schema: glossarySchema,
 });
 
-// The hand-authored words of the seven NIST demo beats (see src/config/demo-beats.ts for the ids).
+// The hand-authored words of the eight NIST demo beats (see src/config/demo-beats.ts for the ids).
 const demoBeats = defineCollection({
   loader: file('src/content/demo-beats.json'),
   schema: demoBeatSchema,

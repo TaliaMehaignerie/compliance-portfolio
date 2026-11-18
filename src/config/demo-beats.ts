@@ -1,6 +1,7 @@
-// The seven demo beats, in order. The capture script, `npm run verify` and (Story 2.2) the
+// The eight demo beats, in order. The capture script, `npm run verify` and (Story 2.2) the
 // hand-authored `demo-beats.json` all take their ids from here, so none can drift.
 export const demoBeatIds = [
+  'overview',
   'odp-decided',
   'value-in-text',
   'hard-block',
@@ -15,7 +16,7 @@ export type DemoBeatId = (typeof demoBeatIds)[number];
 // The project whose card carries the demo (Story 2.2).
 export const demoProjectId = 'nist-browser';
 
-// Whole-set checks that a per-entry schema cannot make: exactly the seven beats, in order, with
+// Whole-set checks that a per-entry schema cannot make: exactly the eight beats, in order, with
 // the hard block named as such. Returns one readable string per problem.
 export function validateDemoBeats(beats: readonly { id: string; label: string }[]): string[] {
   const failures: string[] = [];

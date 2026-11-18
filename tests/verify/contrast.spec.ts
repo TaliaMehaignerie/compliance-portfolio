@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import sharp from 'sharp';
 import { cat, easterEgg, scenery } from '../../src/config/flags.ts';
+import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { contrastFailures, type TextSample } from './lib/contrast.ts';
 import { listPages } from './lib/files.ts';
 import { pageUrl, targets } from './lib/targets.ts';
@@ -122,14 +123,14 @@ for (const { route } of pages) {
       }
 
       // The demo's own text (bar, caption, tracker) is only in the built stage, so sample it on its first beat
-      // and on the Hard block beat (two steps on).
+      // and on the Hard block beat (stepped to by its id).
       if (route === '') {
         await page.locator('[data-demo-root][data-demo-ready]').waitFor({ timeout: 10_000 });
         await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         await sampleViewport(`/${route} at ${viewport.width}px, demo on its first beat`);
-        await page.locator('[data-demo-next]').click();
-        await page.locator('[data-demo-next]').click();
+        for (let i = 0; i < demoBeatIds.indexOf('hard-block'); i++) await page.locator('[data-demo-next]').click();
+        await expect(page.locator('[data-demo-stage] ol.demo__tracker [aria-current="step"]')).toContainText('Hard block');
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         await sampleViewport(`/${route} at ${viewport.width}px, demo on the Hard block beat`);
       }

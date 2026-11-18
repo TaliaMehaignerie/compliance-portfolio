@@ -1,5 +1,5 @@
 // The one schema for src/content/demo-beats.json: the hand-authored words of each demo beat.
-// The set as a whole (seven beats, in order, "Hard block") is checked by validateDemoBeats in
+// The set as a whole (eight beats, in order, "Hard block") is checked by validateDemoBeats in
 // demo-beats.ts. Kept free of `astro:content` so tests can import it directly.
 import { z } from 'astro/zod';
 import { demoBeatIds } from './demo-beats.ts';
