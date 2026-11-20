@@ -70,32 +70,15 @@ test.describe('landing top', () => {
     await expect(card.locator('a, button:not([data-cat-button])')).toHaveCount(0);
   });
 
-  test('narrative: text-muted, left-aligned, about 38em, 36px margins', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test('the page does not introduce a fictional company: the diagram leads straight into the projects', async ({ page }) => {
     await page.goto('/');
-    const narrative = page.locator('p.narrative');
-    await expect(narrative).toHaveCount(1);
-    const style = await narrative.evaluate((el) => {
-      const s = getComputedStyle(el);
-      const probe = document.createElement('div');
-      probe.style.color = 'var(--color-text-muted)';
-      document.body.append(probe);
-      const muted = getComputedStyle(probe).color;
-      probe.remove();
-      return {
-        color: s.color,
-        muted,
-        align: s.textAlign,
-        marginTop: s.marginTop,
-        marginBottom: s.marginBottom,
-        maxWidth: parseFloat(s.maxWidth) / parseFloat(s.fontSize),
-      };
-    });
-    expect(style.color).toBe(style.muted);
-    expect(['left', 'start']).toContain(style.align);
-    expect(style.marginTop).toBe('36px');
-    expect(style.marginBottom).toBe('36px');
-    expect(style.maxWidth).toBeCloseTo(38, 1);
+    await expect(page.locator('p.narrative')).toHaveCount(0);
+    // Outside the project sections themselves (the Assess card's own goal may say it) nothing names a fictional company.
+    const outside = await page.evaluate(() => [...document.querySelectorAll('main > :not(section.project)')].map((el) => (el as HTMLElement).innerText).join(' '));
+    expect(outside).not.toMatch(/fictional|Meridian/i);
+    expect(await page.locator('main').innerText()).not.toMatch(/Meridian/i);
+    // The first thing after the lifecycle diagram is the first project section.
+    expect(await page.evaluate(() => document.querySelector('nav.life')!.nextElementSibling?.matches('section.project'))).toBe(true);
   });
 
   test('copy: no exclamation marks, no AI in the lede, TAL notes are bracketed', async ({ page }) => {
@@ -148,6 +131,6 @@ test.describe('landing top, JS off', () => {
     await page.goto('/');
     await expect(page.locator('[data-section="summary"] h1')).toHaveText(contact.name);
     await expect(page.locator('header.page-header').getByRole('link')).toHaveCount(3);
-    await expect(page.locator('p.narrative')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Project lifecycle' })).toBeVisible();
   });
 });

@@ -13,7 +13,7 @@ const resolveColor = (css: string) =>
   `(() => { const el = document.createElement('div'); el.style.color = ${JSON.stringify(css)}; document.body.append(el); const c = getComputedStyle(el).color; el.remove(); return c; })()`;
 
 test.describe('lifecycle diagram', () => {
-  test('sits 28px below the summary card, above the narrative, with no heading', async ({ page }) => {
+  test('sits 28px below the summary card, above the first project, with no heading', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     const nav = page.getByRole('navigation', { name: 'Project lifecycle' });
@@ -22,11 +22,12 @@ test.describe('lifecycle diagram', () => {
     const gaps = await page.evaluate(() => {
       const card = document.querySelector('[data-section="summary"]')!.getBoundingClientRect();
       const diagram = document.querySelector('nav.life')!.getBoundingClientRect();
-      const narrative = document.querySelector('p.narrative')!.getBoundingClientRect();
-      return { below: diagram.top - card.bottom, narrativeAfter: narrative.top - diagram.bottom };
+      const next = document.querySelector('nav.life')!.nextElementSibling!.getBoundingClientRect();
+      return { below: diagram.top - card.bottom, projectAfter: next.top - diagram.bottom };
     });
     expect(gaps.below).toBeCloseTo(28, 0);
-    expect(gaps.narrativeAfter).toBeCloseTo(36, 0);
+    // The same gap as between two project sections (--section-gap, 64px).
+    expect(gaps.projectAfter).toBeCloseTo(64, 0);
   });
 
   test('three nodes in order, each with stage, title and a badge that matches its section', async ({ page }) => {

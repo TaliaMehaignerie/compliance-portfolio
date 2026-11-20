@@ -45,8 +45,9 @@ const { projects } = Astro.props;
 </nav>
 
 <style>
+  /* 28px below the summary card; below it, the same gap as between two project sections. */
   .life {
-    margin: 28px 0 0;
+    margin: 28px 0 var(--section-gap);
   }
 
   .life__list {
