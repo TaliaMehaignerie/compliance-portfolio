@@ -57,5 +57,30 @@
       "Azure Policy definitions in [[deny-mode]], mapped to NIST controls",
       "A recorded denial of a noncompliant deployment, with before and after evidence"
     ]
+  },
+  {
+    "id": "nessus-lab",
+    "anchor": "nessus-lab",
+    "track": "soc",
+    "title": "Nessus vulnerability management lab",
+    "status": "live",
+    "description": "[TAL: what the lab was and what it showed, in the first person: the scans, what I prioritized, the fixes and the rescan.]",
+    "decision": {
+      "point": "[TAL: the one decision worth pointing to in this lab.]",
+      "why": "[TAL: why I made it, and what I weighed against it.]"
+    },
+    "stack": "[TAL: the tools and the lab setup, on one line.]",
+    "evidence": [
+      {
+        "kind": "repo",
+        "label": "Source repository",
+        "url": "https://github.com/TaliaMehaignerie/nessus-vulnerability-management-lab"
+      }
+    ],
+    "aiNote": {
+      "usedFor": "[TAL: what you used AI for on this project]",
+      "gotWrong": "[TAL: what AI got wrong]",
+      "corrected": "[TAL: what you corrected, and why]"
+    }
   }
 ]

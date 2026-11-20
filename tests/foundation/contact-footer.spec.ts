@@ -7,9 +7,10 @@ import type { Project } from '../../src/config/projects-schema.ts';
 
 const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
 const sorted = sortByStage(projects.filter((p) => p.track === 'compliance'));
+const socProjects = projects.filter((p) => p.track === 'soc');
 const footerSentence = "If you'd like to talk about a role or any of these projects, email is the best way to reach me.";
 
-for (const route of ['/compliance/', '/']) {
+for (const route of ['/compliance/', '/', '/soc-analyst/']) {
   test.describe(`contact footer on ${route}`, () => {
     test('content: heading, sentence, contact links, project jump links, privacy line', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -32,17 +33,25 @@ for (const route of ['/compliance/', '/']) {
       await expect(contactLinks.nth(2)).toHaveText('About');
       await expect(contactLinks.nth(2)).toHaveAttribute('href', /^\/$/);
 
-      // Grouped by track: every project is a compliance project today, so there is one group and no empty SOC group.
+      // Grouped by track, compliance first, then SOC. Each link goes to its own track's page, root-relative to the
+      // site base, so it works from any page.
       const nav = footer.getByRole('navigation', { name: 'Projects' });
-      await expect(nav.getByRole('group')).toHaveCount(1);
-      await expect(nav.getByRole('group', { name: 'Compliance projects' })).toContainText('Compliance');
-      const jump = nav.getByRole('link');
-      await expect(jump).toHaveCount(3);
-      await expect(jump).toHaveText(sorted.map((p) => `${p.stage}: ${p.title}`));
+      await expect(nav.getByRole('group')).toHaveCount(2);
+      const compliance = nav.getByRole('group', { name: 'Compliance projects' });
+      await expect(compliance).toContainText('Compliance');
+      await expect(compliance.getByRole('link')).toHaveCount(3);
+      await expect(compliance.getByRole('link')).toHaveText(sorted.map((p) => `${p.stage}: ${p.title}`));
       for (const [i, p] of sorted.entries()) {
-        // Root-relative to the site base, so it works from About as well as from Compliance.
-        await expect(jump.nth(i)).toHaveAttribute('href', new RegExp(`^/compliance/#${p.anchor}$`));
+        await expect(compliance.getByRole('link').nth(i)).toHaveAttribute('href', new RegExp(`^/compliance/#${p.anchor}$`));
       }
+      const soc = nav.getByRole('group', { name: 'SOC Analyst projects' });
+      await expect(soc).toContainText('SOC Analyst');
+      await expect(soc.getByRole('link')).toHaveCount(socProjects.length);
+      await expect(soc.getByRole('link')).toHaveText(socProjects.map((p) => p.title));
+      for (const [i, p] of socProjects.entries()) {
+        await expect(soc.getByRole('link').nth(i)).toHaveAttribute('href', new RegExp(`^/soc-analyst/#${p.anchor}$`));
+      }
+      await expect(nav.getByRole('link')).toHaveCount(sorted.length + socProjects.length);
 
       await expect(footer.locator('.footer__fine')).toHaveText('No tracking, cookies, or forms on this site.');
       await expect(footer.locator('form, input, button:not([data-cat-button])')).toHaveCount(0);
@@ -107,7 +116,7 @@ test.describe('contact footer, JS off', () => {
 
   test('all content is present', async ({ page }) => {
     await page.goto('/compliance/');
-    await expect(page.locator('footer#contact a')).toHaveCount(6);
+    await expect(page.locator('footer#contact a')).toHaveCount(3 + projects.length);
     await expect(page.locator('footer#contact')).toContainText('No tracking, cookies, or forms on this site.');
   });
 });

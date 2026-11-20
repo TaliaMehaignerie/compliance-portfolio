@@ -5,10 +5,10 @@ import SummaryCard from '../../components/SummaryCard.astro';
 import ProjectSection from '../../components/ProjectSection.astro';
 import LifecycleDiagram from '../../components/LifecycleDiagram.astro';
 import ContactFooter from '../../components/ContactFooter.astro';
-import { projectsInTrack } from '../../config/tracks.ts';
+import { complianceProjects } from '../../config/tracks.ts';
 import { getCollection } from 'astro:content';
 
-const projects = projectsInTrack((await getCollection('projects')).map((entry) => entry.data), 'compliance');
+const projects = complianceProjects((await getCollection('projects')).map((entry) => entry.data));
 
 // A bridge follows the Assess and Manage cards; Enforce is the last project and has none.
 const bridges: Record<string, string> = {

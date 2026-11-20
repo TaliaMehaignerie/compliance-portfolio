@@ -24,8 +24,14 @@ const planned = project.planned.map((item) => splitTerms(item, glossary, seen));
 
 <div class="scope">
   <dl class="scope__list">
-    <dt>Stage</dt>
-    <dd>{project.stage}</dd>
+    {
+      project.stage && (
+        <>
+          <dt>Stage</dt>
+          <dd>{project.stage}</dd>
+        </>
+      )
+    }
     <dt>Goal</dt>
     <dd>{goal.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</dd>
     <dt>Planned</dt>

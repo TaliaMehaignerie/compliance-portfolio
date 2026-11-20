@@ -1,4 +1,4 @@
-import type { Project } from './projects-schema.ts';
+import { isComplianceProject, type ComplianceProject, type Project, type Stage } from './projects-schema.ts';
 import { sortByStage } from './projects-order.ts';
 
 // The two job tracks. Each project in projects.json carries one (`track`), and each track has one page. A Record,
@@ -18,19 +18,25 @@ export const trackLabel = (track: Track): string => trackInfo[track].label;
 // The page a track's projects live on, to be passed through url().
 export const trackPath = (track: Track): string => trackInfo[track].path;
 
+type Tracked = { track: Track; stage?: Stage | undefined };
+
 // A project's link text. Compliance projects lead with their lifecycle stage; the others have none to show.
-export function projectLabel(project: Pick<Project, 'track' | 'stage' | 'title'>): string {
-  return project.track === 'compliance' ? `${project.stage}: ${project.title}` : project.title;
+export function projectLabel(project: Tracked & { title: string }): string {
+  return project.track === 'compliance' && project.stage !== undefined ? `${project.stage}: ${project.title}` : project.title;
 }
 
-// The projects of one track, in the order that track shows them. Compliance runs in lifecycle order, never in
-// file order; the others keep file order.
-export function projectsInTrack<T extends Pick<Project, 'track' | 'stage'>>(projects: readonly T[], track: Track): T[] {
-  const own = projects.filter((p) => p.track === track);
-  return track === 'compliance' ? sortByStage(own) : own;
+// The projects of one track, in the order that track shows them: lifecycle order for compliance, never file order;
+// the other tracks have no stage, so they keep file order.
+export function projectsInTrack<T extends Tracked>(projects: readonly T[], track: Track): T[] {
+  return sortByStage(projects.filter((p) => p.track === track));
+}
+
+// What the Compliance page and its lifecycle diagram show: the compliance projects, with their stages, in lifecycle order.
+export function complianceProjects(projects: readonly Project[]): ComplianceProject[] {
+  return sortByStage(projects.filter(isComplianceProject));
 }
 
 // Every track that has at least one project, in `trackOrder`, with its projects. An empty track is left out.
-export function groupByTrack<T extends Pick<Project, 'track' | 'stage'>>(projects: readonly T[]): { track: Track; projects: T[] }[] {
+export function groupByTrack<T extends Tracked>(projects: readonly T[]): { track: Track; projects: T[] }[] {
   return trackOrder.map((track) => ({ track, projects: projectsInTrack(projects, track) })).filter((group) => group.projects.length > 0);
 }

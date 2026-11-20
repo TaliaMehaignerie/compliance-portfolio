@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { groupByTrack, projectLabel, projectsInTrack, trackLabel, trackPath } from '../../src/config/tracks.ts';
+import type { Project } from '../../src/config/projects-schema.ts';
+import { complianceProjects, groupByTrack, projectLabel, projectsInTrack, trackLabel, trackPath } from '../../src/config/tracks.ts';
 
 type Entry = { id: string; track: 'compliance' | 'soc'; stage: 'Assess' | 'Manage' | 'Enforce'; title: string };
 const entry = (id: string, track: Entry['track'], stage: Entry['stage'] = 'Assess'): Entry => ({ id, track, stage, title: id });
@@ -13,7 +16,7 @@ test.describe('projectsInTrack', () => {
   });
 
   test('puts compliance in lifecycle order and leaves the SOC projects in file order', () => {
-    const soc = [entry('b', 'soc', 'Enforce'), entry('a', 'soc', 'Assess')];
+    const soc = [{ id: 'b', track: 'soc' as const }, { id: 'a', track: 'soc' as const }];
     expect(projectsInTrack(soc, 'soc').map((p) => p.id)).toEqual(['b', 'a']);
   });
 
@@ -47,4 +50,14 @@ test('each track has a label and its own page', () => {
 test('a compliance link leads with its stage, any other is its title', () => {
   expect(projectLabel({ track: 'compliance', stage: 'Manage', title: 'NIST 800-53 browser' })).toBe('Manage: NIST 800-53 browser');
   expect(projectLabel({ track: 'soc', stage: 'Assess', title: 'Nessus lab' })).toBe('Nessus lab');
+});
+
+test('the Compliance page gets the compliance projects of the real data, in lifecycle order, and no SOC project', () => {
+  const data = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8')) as Project[];
+  expect(complianceProjects([...data].reverse()).map((p) => p.id)).toEqual(['gap-analysis', 'nist-browser', 'azure']);
+  expect(projectsInTrack(data, 'soc').map((p) => p.id)).toEqual(['nessus-lab']);
+});
+
+test('a SOC project has no lifecycle stage to show in its footer link', () => {
+  expect(projectLabel({ track: 'soc', title: 'Nessus lab' })).toBe('Nessus lab');
 });

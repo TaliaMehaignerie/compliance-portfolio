@@ -5,6 +5,10 @@
 // Kept free of `astro:content` so tests can import it directly.
 import { z } from 'astro/zod';
 
+// The compliance lifecycle's stages. Only compliance projects have one.
+export const stages = ['Assess', 'Manage', 'Enforce'] as const;
+export type Stage = (typeof stages)[number];
+
 const text = z.string().trim().min(1);
 const httpsUrl = z.url({ protocol: /^https$/ });
 
@@ -14,7 +18,8 @@ const base = {
   anchor: z.string(),
   // Which job track's page the project belongs to. Required: a missing or unknown track fails the build.
   track: z.enum(['compliance', 'soc']),
-  stage: z.enum(['Assess', 'Manage', 'Enforce']),
+  // Required for a compliance project and absent from any other (checked below).
+  stage: z.enum(stages).optional(),
   title: text,
 };
 
@@ -51,6 +56,15 @@ const inProgress = z.strictObject({
 
 export const projectSchema = z
   .discriminatedUnion('status', [live, inProgress])
-  .refine((p) => p.anchor === p.id, { path: ['anchor'], message: 'anchor must equal id' });
+  .refine((p) => p.anchor === p.id, { path: ['anchor'], message: 'anchor must equal id' })
+  .refine((p) => p.track !== 'compliance' || p.stage !== undefined, { path: ['stage'], message: 'a compliance project needs a lifecycle stage' })
+  .refine((p) => p.track === 'compliance' || p.stage === undefined, { path: ['stage'], message: 'only a compliance project has a lifecycle stage' });
 
 export type Project = z.infer<typeof projectSchema>;
+
+// A project the Compliance page shows: its stage is known.
+export type ComplianceProject = Project & { track: 'compliance'; stage: Stage };
+
+export function isComplianceProject(project: Project): project is ComplianceProject {
+  return project.track === 'compliance' && project.stage !== undefined;
+}

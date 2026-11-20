@@ -1,12 +1,12 @@
 ---
 // The lifecycle map: one link node per project, in the order given. Stage, title and status all
 // come from projects.json, so the diagram always agrees with the section badges.
-import type { Project } from '../config/projects-schema.ts';
+import type { ComplianceProject } from '../config/projects-schema.ts';
 import { url } from '../config/url.ts';
 import StatusBadge from './StatusBadge.astro';
 
 interface Props {
-  projects: Project[];
+  projects: ComplianceProject[];
 }
 
 const { projects } = Astro.props;

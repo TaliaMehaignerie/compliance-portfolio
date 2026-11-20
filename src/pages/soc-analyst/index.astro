@@ -1,0 +1,35 @@
+---
+// SOC Analyst: the defensive-security projects (track `soc`). The same parts as the Compliance page, without
+// its lifecycle diagram, bridges or demo, which belong to the compliance projects.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import SummaryCard from '../../components/SummaryCard.astro';
+import ProjectSection from '../../components/ProjectSection.astro';
+import ContactFooter from '../../components/ContactFooter.astro';
+import { projectsInTrack } from '../../config/tracks.ts';
+import { getCollection } from 'astro:content';
+
+const projects = projectsInTrack((await getCollection('projects')).map((entry) => entry.data), 'soc');
+---
+
+<BaseLayout
+  title="SOC Analyst"
+  description="Talia Mehaignerie's defensive-security work: a Nessus vulnerability management lab, from the first scan to the verification rescan."
+>
+  <PageHeader />
+  <main>
+    <SummaryCard eyebrow="SOC Analyst">
+      On an isolated Metasploitable 2 host I ran credentialed and non-credentialed Nessus scans, prioritized what they
+      found, remediated three findings and rescanned to confirm the fixes held.
+    </SummaryCard>
+    {projects.map((project) => <ProjectSection project={project} />)}
+  </main>
+  <ContactFooter />
+</BaseLayout>
+
+<style>
+  /* The summary card is followed straight by the first project, as on the Compliance page after its diagram. */
+  main > :global(.summary) + :global(.project) {
+    margin-top: var(--section-gap);
+  }
+</style>

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import type { Project } from '../../src/config/projects-schema.ts';
+import { isComplianceProject, type ComplianceProject, type Project } from '../../src/config/projects-schema.ts';
 
-const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
+// The Compliance page's projects. The SOC page's are in soc-page.spec.ts.
+const projects: ComplianceProject[] = (JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8')) as Project[]).filter(isComplianceProject);
 const order = ['gap-analysis', 'nist-browser', 'azure'];
 const byId = (id: string) => projects.find((p) => p.id === id)!;
 const badgeText = (p: Project) => (p.status === 'live' ? 'Live' : 'In progress');

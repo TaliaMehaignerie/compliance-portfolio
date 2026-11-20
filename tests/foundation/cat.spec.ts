@@ -119,6 +119,15 @@ const pages = [
     ],
   },
   {
+    name: 'SOC Analyst',
+    path: '/soc-analyst/',
+    cats: [
+      { host: '.summary', pose: 'loaf' },
+      { host: '.project__card', pose: 'lookup' },
+      { host: '.footer', pose: 'curled' },
+    ],
+  },
+  {
     name: 'About',
     path: '/',
     cats: [

@@ -21,16 +21,30 @@ const live = byId('nist-browser');
 const inProgress = byId('azure');
 const without = (entry: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(entry).filter(([k]) => k !== key));
 
-test('the seed holds gap-analysis, nist-browser, azure in that order, and all parse', () => {
-  expect(seed.map((p) => p.id)).toEqual(['gap-analysis', 'nist-browser', 'azure']);
-  expect(seed.map((p) => [p.stage, p.status])).toEqual([
-    ['Assess', 'in-progress'],
-    ['Manage', 'live'],
-    ['Enforce', 'in-progress'],
+test('the seed holds gap-analysis, nist-browser, azure and nessus-lab in that order, and all parse', () => {
+  expect(seed.map((p) => p.id)).toEqual(['gap-analysis', 'nist-browser', 'azure', 'nessus-lab']);
+  expect(seed.map((p) => [p.track, p.stage, p.status])).toEqual([
+    ['compliance', 'Assess', 'in-progress'],
+    ['compliance', 'Manage', 'live'],
+    ['compliance', 'Enforce', 'in-progress'],
+    ['soc', undefined, 'live'],
   ]);
   for (const entry of seed) expect(issues(entry), String(entry.id)).toEqual([]);
   expect(seed.every((p) => p.anchor === p.id)).toBe(true);
-  expect(seed.map((p) => p.track)).toEqual(['compliance', 'compliance', 'compliance']);
+});
+
+test('the Nessus lab is a live card with a public repo, and everything Tal has not written is a placeholder', () => {
+  const nessus = byId('nessus-lab');
+  expect(nessus.status).toBe('live');
+  expect((nessus.evidence as { kind: string; url: string }[]).map((e) => [e.kind, e.url])).toEqual([
+    ['repo', 'https://github.com/TaliaMehaignerie/nessus-vulnerability-management-lab'],
+  ]);
+  const placeholder = /^\[TAL: [^\]]+\]$/;
+  const decision = nessus.decision as { point: string; why: string };
+  const aiNote = nessus.aiNote as { usedFor: string; gotWrong: string; corrected: string };
+  for (const text of [nessus.description, decision.point, decision.why, nessus.stack, aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) {
+    expect(text).toMatch(placeholder);
+  }
 });
 
 test('NIST carries live-tool and repo evidence', () => {
@@ -111,6 +125,15 @@ test.describe('every entry', () => {
     expect(issues({ ...inProgress, anchor: 'other' })).toContain('anchor');
   });
 
+  test('a compliance project needs a stage, and any other track must not have one', () => {
+    expect(issues(without(inProgress, 'stage'))).toContain('stage');
+    expect(issues(without(live, 'stage'))).toContain('stage');
+    expect(issues({ ...live, track: 'soc' })).toContain('stage');
+    expect(issues({ ...inProgress, track: 'soc' })).toContain('stage');
+    expect(issues(without({ ...live, track: 'soc' }, 'stage'))).toEqual([]);
+    expect(issues(without({ ...inProgress, track: 'soc' }, 'stage'))).toEqual([]);
+  });
+
   test('a missing track is rejected, for a live and an in-progress project', () => {
     expect(issues(without(inProgress, 'track'))).toContain('track');
     expect(issues(without(live, 'track'))).toContain('track');
@@ -123,7 +146,7 @@ test.describe('every entry', () => {
   });
 
   test('both tracks parse', () => {
-    expect(issues({ ...inProgress, track: 'soc' })).toEqual([]);
+    expect(issues(without({ ...inProgress, track: 'soc' }, 'stage'))).toEqual([]);
     expect(issues({ ...live, track: 'compliance' })).toEqual([]);
   });
 

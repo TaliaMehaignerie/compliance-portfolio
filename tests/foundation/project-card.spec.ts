@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import type { Project } from '../../src/config/projects-schema.ts';
+import { isComplianceProject, type ComplianceProject, type Project } from '../../src/config/projects-schema.ts';
 import { shown } from './shown-text.ts';
 
-type Live = Extract<Project, { status: 'live' }>;
+type Live = Extract<ComplianceProject, { status: 'live' }>;
 
-const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
+// The Compliance page's projects. The SOC page's are in soc-page.spec.ts.
+const projects: ComplianceProject[] = (JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8')) as Project[]).filter(isComplianceProject);
 const data = projects.find((p) => p.id === 'nist-browser') as Live;
 const urlOf = (kind: string) => data.evidence.find((e) => e.kind === kind)!.url;
 

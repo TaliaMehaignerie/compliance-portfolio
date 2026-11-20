@@ -1,7 +1,7 @@
 ---
 // One project on the Compliance page. The head row is shared; the body switches on status. The Live card
 // reads everything from projects.json. An optional slot holds the bridge sentence.
-import type { Project } from '../config/projects-schema.ts';
+import type { Project, Stage } from '../config/projects-schema.ts';
 import StatusBadge from './StatusBadge.astro';
 import ScopeCard from './ScopeCard.astro';
 import ExternalLink from './ExternalLink.astro';
@@ -20,9 +20,10 @@ interface Props {
 
 const { project } = Astro.props;
 
-// The cat on this project's card, one pose per stage so no two cards share one.
-const poseByStage: Record<Project['stage'], PoseName> = { Assess: 'lookup', Manage: 'back', Enforce: 'sitting' };
-const pose = poseByStage[project.stage];
+// The cat on this project's card, one pose per stage so no two cards share one. A project with no stage (the SOC
+// track) has the one pose its page does not use elsewhere: the summary card has `loaf` and the footer `curled`.
+const poseByStage: Record<Stage, PoseName> = { Assess: 'lookup', Manage: 'back', Enforce: 'sitting' };
+const pose = project.stage ? poseByStage[project.stage] : 'lookup';
 
 // Jargon markers in this section's copy. The set is this section's own, so a term is a toggletip
 // only at its first use here and plain text after that; the next section starts fresh.
@@ -47,7 +48,7 @@ const aiNoteId = `${project.id}-ai-note`;
 
 <section id={project.anchor} data-section={project.id} class="project">
   <div class="project__head">
-    <p class="project__stage">{project.stage}</p>
+    {project.stage && <p class="project__stage">{project.stage}</p>}
     <h2 class="project__title">{project.title}</h2>
     <StatusBadge status={project.status} />
   </div>
