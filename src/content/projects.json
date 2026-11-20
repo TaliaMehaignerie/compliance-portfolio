@@ -2,6 +2,7 @@
   {
     "id": "gap-analysis",
     "anchor": "gap-analysis",
+    "track": "compliance",
     "stage": "Assess",
     "title": "Gap analysis spreadsheet",
     "status": "in-progress",
@@ -15,6 +16,7 @@
   {
     "id": "nist-browser",
     "anchor": "nist-browser",
+    "track": "compliance",
     "stage": "Manage",
     "title": "NIST 800-53 browser",
     "status": "live",
@@ -45,6 +47,7 @@
   {
     "id": "azure",
     "anchor": "azure",
+    "track": "compliance",
     "stage": "Enforce",
     "title": "Azure policy-enforced deployment",
     "status": "in-progress",

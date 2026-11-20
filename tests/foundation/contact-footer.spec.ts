@@ -6,7 +6,7 @@ import { sortByStage } from '../../src/config/projects-order.ts';
 import type { Project } from '../../src/config/projects-schema.ts';
 
 const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
-const sorted = sortByStage(projects);
+const sorted = sortByStage(projects.filter((p) => p.track === 'compliance'));
 const footerSentence = "If you'd like to talk about a role or any of these projects, email is the best way to reach me.";
 
 for (const route of ['/compliance/', '/']) {
@@ -32,7 +32,11 @@ for (const route of ['/compliance/', '/']) {
       await expect(contactLinks.nth(2)).toHaveText('About');
       await expect(contactLinks.nth(2)).toHaveAttribute('href', /^\/$/);
 
-      const jump = footer.getByRole('navigation', { name: 'Projects' }).getByRole('link');
+      // Grouped by track: every project is a compliance project today, so there is one group and no empty SOC group.
+      const nav = footer.getByRole('navigation', { name: 'Projects' });
+      await expect(nav.getByRole('group')).toHaveCount(1);
+      await expect(nav.getByRole('group', { name: 'Compliance projects' })).toContainText('Compliance');
+      const jump = nav.getByRole('link');
       await expect(jump).toHaveCount(3);
       await expect(jump).toHaveText(sorted.map((p) => `${p.stage}: ${p.title}`));
       for (const [i, p] of sorted.entries()) {

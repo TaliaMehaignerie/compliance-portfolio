@@ -30,6 +30,7 @@ test('the seed holds gap-analysis, nist-browser, azure in that order, and all pa
   ]);
   for (const entry of seed) expect(issues(entry), String(entry.id)).toEqual([]);
   expect(seed.every((p) => p.anchor === p.id)).toBe(true);
+  expect(seed.map((p) => p.track)).toEqual(['compliance', 'compliance', 'compliance']);
 });
 
 test('NIST carries live-tool and repo evidence', () => {
@@ -110,6 +111,22 @@ test.describe('every entry', () => {
     expect(issues({ ...inProgress, anchor: 'other' })).toContain('anchor');
   });
 
+  test('a missing track is rejected, for a live and an in-progress project', () => {
+    expect(issues(without(inProgress, 'track'))).toContain('track');
+    expect(issues(without(live, 'track'))).toContain('track');
+  });
+
+  test('an unknown or misspelled track is rejected', () => {
+    expect(issues({ ...inProgress, track: 'grc' })).toContain('track');
+    expect(issues({ ...live, track: 'Compliance' })).toContain('track');
+    expect(issues({ ...live, track: '' })).toContain('track');
+  });
+
+  test('both tracks parse', () => {
+    expect(issues({ ...inProgress, track: 'soc' })).toEqual([]);
+    expect(issues({ ...live, track: 'compliance' })).toEqual([]);
+  });
+
   test('an unknown stage or status is rejected', () => {
     expect(issues({ ...inProgress, stage: 'Plan' })).toContain('stage');
     expect(issues({ ...inProgress, status: 'done' })).not.toEqual([]);
@@ -120,6 +137,7 @@ test('flipping azure to live with the live fields parses with no code change', (
   const flipped = {
     id: 'azure',
     anchor: 'azure',
+    track: 'compliance',
     stage: 'Enforce',
     title: inProgress.title,
     status: 'live',

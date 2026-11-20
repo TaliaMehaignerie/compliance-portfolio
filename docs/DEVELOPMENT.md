@@ -83,6 +83,10 @@ Under full motion, at any width, `src/enhancements/demo/load.ts` loads `demo.ts`
 - **`pf:demo:final-beat`** is a moment event on `document`, sent once after the reader has stayed 600ms (`finalDwellMs`) on the last beat, reached by any input. It is not sent on skip, on build, or when the beat or the mode changes within the 600ms. The cat listens to it (Story 4.3) and curls.
 - If building fails at any point, everything it added is removed and the static sequence stays.
 
+## Projects and tracks
+
+`src/content/projects.json` is the one list of projects, checked by `src/config/projects-schema.ts` at build time. Each project has a `track`, `compliance` or `soc`; a missing or unknown track fails the build. `src/config/tracks.ts` holds what hangs on it: each track's label and page, `projectsInTrack` (the Compliance page, its lifecycle diagram and bridges use only `compliance`; Compliance runs in lifecycle order) and `groupByTrack` (the contact footer's jump links, one group per track that has a project, each link going to its track's page). To add a track, add it to the schema's enum; `astro check` then fails until `tracks.ts` has its label and page.
+
 ## The Ridgeline scenery
 
 `src/enhancements/scenery/Scenery.astro` draws the scene (sky, stars, clouds, sun, ridges) as a fixed, aria-hidden layer behind the page. It is hidden until `scenery.ts` sets `data-scenery-ready` on `<html>`, which happens under full motion at any width but phone. Phones, reduced motion and JS off keep the static dawn gradient on `body`. The artwork in `shapes.ts` comes from the approved landing mockup; colours come from the tokens through `--scenery-*` custom properties on the layer.

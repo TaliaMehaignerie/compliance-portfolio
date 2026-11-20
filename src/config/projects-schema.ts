@@ -12,6 +12,8 @@ const base = {
   id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be kebab-case'),
   // The anchor is the id (FR14); it is kept as its own field so a rename cannot go unnoticed.
   anchor: z.string(),
+  // Which job track's page the project belongs to. Required: a missing or unknown track fails the build.
+  track: z.enum(['compliance', 'soc']),
   stage: z.enum(['Assess', 'Manage', 'Enforce']),
   title: text,
 };
