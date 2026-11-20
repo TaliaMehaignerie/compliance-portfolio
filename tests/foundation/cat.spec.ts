@@ -108,8 +108,8 @@ const phone = { width: 390, height: 800 };
 // Cats in reading order, with the card each sits on and the pose the story picked.
 const pages = [
   {
-    name: 'Landing',
-    path: '/',
+    name: 'Compliance',
+    path: '/compliance/',
     cats: [
       { host: '.summary', pose: 'loaf' },
       { host: '.scope', pose: 'lookup' },
@@ -120,7 +120,7 @@ const pages = [
   },
   {
     name: 'About',
-    path: '/about/',
+    path: '/',
     cats: [
       { host: '.about-intro__shelf', pose: 'stalk' },
       { host: '.about-card', pose: 'paw' },
@@ -276,7 +276,7 @@ test.describe('a still cat on each card', () => {
   test('About: the shelf wrapper is exactly the photo, and the mouse cat stays over the photo, clear of the text beside it', async ({ page }) => {
     for (const viewport of [wide, { width: 900, height: 800 }, phone]) {
       await page.setViewportSize(viewport);
-      await page.goto('/about/');
+      await page.goto('/');
       const boxes = await page.evaluate(() => {
         const rect = (e: Element) => {
           const r = e.getBoundingClientRect();
@@ -301,7 +301,7 @@ test.describe('a still cat on each card', () => {
 
   test('the contact shadow is the token gradient at full-size 9px, and the grain stays under 10%', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     const found = await page.evaluate(() => {
       const root = document.querySelector('[data-cat-root]')!;
       const shadow = getComputedStyle(root.querySelector('[data-cat-shadow]')!);
@@ -334,7 +334,7 @@ test.describe('idle', () => {
 
   test('under full motion on a wide screen each eyed cat blinks on its own timing, and nothing else animates', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     expect(await page.locator('[data-cat-root][data-cat-alive]').count()).toBe(5);
     // Assess (lookup) and Enforce (sitting) are the two cats with eyes to blink (the pupils' own short
@@ -361,7 +361,7 @@ test.describe('idle', () => {
 
   test('the cats\' art does not move by a pixel, frame by frame, while the pointer moves, a blink plays and the page scrolls', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     // Start a blink now on every eyed cat, so one is certainly caught.
     await page.evaluate(() => {
@@ -406,7 +406,7 @@ test.describe('idle', () => {
 
   test('on a fine pointer the pupils follow the cursor by at most 1.3 drawing units; the art stays', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/#nist-browser');
+    await page.goto('/compliance/#nist-browser');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     const sitting = page.locator('[data-cat-root][data-cat-pose="sitting"]');
     await sitting.scrollIntoViewIfNeeded();
@@ -437,7 +437,7 @@ test.describe('idle', () => {
     test(`${label}: nothing animates, the pupils stay put and no cat is alive`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport, ...options });
       const page = await context.newPage();
-      await page.goto('/');
+      await page.goto('/compliance/');
       await expect(page.locator('[data-cat-button]')).toHaveCount(5);
       for (const y of [0, 700, 1900, 99999]) {
         await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
@@ -454,7 +454,7 @@ test.describe('idle', () => {
 
   test('a hidden tab pauses the blink, and it resumes', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     await expect.poll(async () => (await animationsOfCats(page)).map((a) => a.state)).toEqual(['running', 'running']);
     const hide = (hidden: boolean) =>
@@ -472,7 +472,7 @@ test.describe('idle', () => {
 
   test('a change of mode stills the cats at once and brings the idle back', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('[data-cat-alive]')).toHaveCount(0);
@@ -510,7 +510,7 @@ test.describe('pet buttons', () => {
 
   test('every cat has a button named "Pet the cat", last in its card, and exactly one is reachable and exposed', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(buttons(page)).toHaveCount(5);
     expect(await buttons(page).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(Array(5).fill('Pet the cat'));
     expect(await reachable(page)).toHaveLength(1);
@@ -530,7 +530,7 @@ test.describe('pet buttons', () => {
 
   test('the reachable cat is the one nearest the window\'s middle, wherever the page is scrolled', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const y of [0, 600, 1500, 2300, 3200, 99999]) {
       await jump(page, y);
       await expect.poll(() => reachable(page)).toEqual([await nearestToMiddle(page)]);
@@ -539,7 +539,7 @@ test.describe('pet buttons', () => {
 
   test('Tab reaches that cat\'s button with the ring 2px at 4px, and only one cat is ever in the tab order', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
     const ring = await page.evaluate(() => {
       const probe = document.createElement('div');
@@ -565,7 +565,7 @@ test.describe('pet buttons', () => {
 
   test('the choice never changes while a cat\'s button has focus, and moves on once it does not', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     const [first] = await reachable(page);
     await buttons(page).nth(first!).focus();
     await jump(page, 99999);
@@ -579,7 +579,7 @@ test.describe('pet buttons', () => {
 
   test('the buttons that are hidden from the tab order still take a click', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     const reachableNow = (await reachable(page))[0]!;
     const other = reachableNow === 0 ? 4 : 0;
     await buttons(page).nth(other).scrollIntoViewIfNeeded();
@@ -593,7 +593,7 @@ test.describe('pet buttons', () => {
   ] as const) {
     test(`each button is at least ${least}px each way at ${label} width, over its cat, covering no text or control`, async ({ page }) => {
       await page.setViewportSize(viewport);
-      await page.goto('/');
+      await page.goto('/compliance/');
       // The demo builds itself on load and the page shrinks; measure after.
       await page.locator('[data-demo-stage]').waitFor();
       await page.waitForLoadState('networkidle');
@@ -649,7 +649,7 @@ test.describe('petting', () => {
   test('nothing touches the clip on load, scroll, hover or focus', async ({ page }) => {
     await page.setViewportSize(wide);
     await stubAudio(page);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-button]')).toHaveCount(5);
     for (const y of [700, 1900, 99999, 0]) {
       await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), y);
@@ -669,7 +669,7 @@ test.describe('petting', () => {
     test(`${how} makes that cat purr for about 2s with one quiet clip, then it has its own pose again, and no other cat changes`, async ({ page }) => {
       await page.setViewportSize(wide);
       await stubAudio(page);
-      await page.goto('/');
+      await page.goto('/compliance/');
       await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
       await activate(page);
       await expect.poll(() => poses(page)).toEqual(['purring', ...order.slice(1)]);
@@ -694,7 +694,7 @@ test.describe('petting', () => {
     const context = await browser.newContext({ baseURL, viewport: wide, hasTouch: true });
     const page = await context.newPage();
     await stubAudio(page);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-button]')).toHaveCount(5);
     await pet(page, 0).tap();
     await expect.poll(() => poses(page).then((p) => p[0])).toBe('purring');
@@ -710,7 +710,7 @@ test.describe('petting', () => {
       const context = await browser.newContext({ baseURL, viewport, ...options });
       const page = await context.newPage();
       await stubAudio(page);
-      await page.goto('/');
+      await page.goto('/compliance/');
       await expect(page.locator('[data-cat-button]')).toHaveCount(5);
       await pet(page, 3).click();
       await expect.poll(() => poses(page).then((p) => p[3])).toBe('purring');
@@ -725,7 +725,7 @@ test.describe('petting', () => {
   test('a second pet restarts the 2s, petting another cat ends the first one\'s purr, and each goes back to its own pose', async ({ page }) => {
     await page.setViewportSize(wide);
     await stubAudio(page);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-button]')).toHaveCount(5);
     await pet(page, 2).click();
     await expect.poll(() => poses(page).then((p) => p[2])).toBe('purring');
@@ -741,7 +741,7 @@ test.describe('petting', () => {
 
   test('a purr ends with its pose put back when the mode changes', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await pet(page, 1).click();
     await expect.poll(() => poses(page).then((p) => p[1])).toBe('purring');
     await expect.poll(() => poses(page).then((p) => p[1]), { timeout: 4000 }).toBe('lookup');
@@ -751,7 +751,7 @@ test.describe('petting', () => {
     await page.setViewportSize(wide);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('/');
+    await page.goto('/compliance/');
     await pet(page, 0).click();
     await expect.poll(() => poses(page).then((p) => p[0])).toBe('purring');
     await page.waitForTimeout(300);
@@ -760,7 +760,7 @@ test.describe('petting', () => {
 
   test('keyboard focus stays on a button while its cat purrs and changes pose', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await pet(page, 0).focus();
     await page.keyboard.press('Enter');
     await expect.poll(() => poses(page).then((p) => p[0])).toBe('purring');
@@ -796,7 +796,7 @@ test.describe('the controller', () => {
   const order = ['loaf', 'lookup', 'back', 'sitting', 'curled'];
   const ready = async (page: Page) => {
     await page.setViewportSize(wide);
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
     await withController(page);
   };
@@ -972,7 +972,7 @@ test.describe('the controller', () => {
         return set.call(this, name, value);
       };
     });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.waitForLoadState('networkidle');
     await expect(page.locator('[data-cat-button]')).toHaveCount(0);
     expect(await poses(page)).toEqual(order);
@@ -984,7 +984,7 @@ test.describe('the controller', () => {
   test('if the cats give up after the buttons work, the buttons go, an extra cat goes and the controller has no cat', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport: wide, reducedMotion: 'reduce' });
     const page = await context.newPage();
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-cat-button]')).toHaveCount(5);
     await withController(page);
     await page.evaluate(() => {

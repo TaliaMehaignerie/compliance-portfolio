@@ -16,10 +16,10 @@ The site only claims what is finished. Projects still in progress appear as scop
 
 ## The site
 
-Two pages:
+Two pages (there is no `/about/`):
 
-- **Landing:** summary header, a lifecycle diagram, and the three projects told as one story, with plain-language definitions for compliance jargon.
-- **About:** background and the decisions behind a risk-management internship.
+- **Compliance (`/compliance/`):** summary header, a lifecycle diagram, and the three projects told as one story, with plain-language definitions for compliance jargon.
+- **About (`/`, the home page):** background and the decisions behind a risk-management internship.
 
 It is a static [Astro](https://astro.build) site with TypeScript and no UI framework. It sets no cookies, runs no analytics and has no forms. It aims for WCAG 2.2 AA: text contrast of at least 4.5:1, keyboard access, and a full static presentation with JavaScript off or reduced motion on.
 
@@ -27,6 +27,6 @@ It is a static [Astro](https://astro.build) site with TypeScript and no UI frame
 
 ## Status
 
-Private build in progress. The static Landing and About pages are complete and pass `verify`. Some copy, including the AI notes and the About page, is still to be written and is marked with `[TAL: …]` placeholders. The site stays private until the gap analysis and Azure projects are complete or nearly so.
+Private build in progress. The static About and Compliance pages are complete and pass `verify`. Some copy, including the AI notes and the About page, is still to be written and is marked with `[TAL: …]` placeholders. The site stays private until the gap analysis and Azure projects are complete or nearly so.
 
 Planned next: a scroll-driven demo of the NIST tool built from the real tool, then optional visual extras (a night-to-dawn background and a small cat companion, each removable with one build switch), then the public launch.

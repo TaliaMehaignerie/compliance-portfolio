@@ -9,7 +9,7 @@ const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', '
 const sorted = sortByStage(projects);
 const footerSentence = "If you'd like to talk about a role or any of these projects, email is the best way to reach me.";
 
-for (const route of ['/', '/about/']) {
+for (const route of ['/compliance/', '/']) {
   test.describe(`contact footer on ${route}`, () => {
     test('content: heading, sentence, contact links, project jump links, privacy line', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -30,14 +30,14 @@ for (const route of ['/', '/about/']) {
       await expect(contactLinks.nth(1)).toHaveAttribute('rel', 'noopener noreferrer');
       await expect(contactLinks.nth(1)).toHaveAccessibleName(/LinkedIn.*opens in new tab/);
       await expect(contactLinks.nth(2)).toHaveText('About');
-      await expect(contactLinks.nth(2)).toHaveAttribute('href', /\/about\/$/);
+      await expect(contactLinks.nth(2)).toHaveAttribute('href', /^\/$/);
 
       const jump = footer.getByRole('navigation', { name: 'Projects' }).getByRole('link');
       await expect(jump).toHaveCount(3);
       await expect(jump).toHaveText(sorted.map((p) => `${p.stage}: ${p.title}`));
       for (const [i, p] of sorted.entries()) {
-        // Root-relative to the site base, so it works from About as well as from Landing.
-        await expect(jump.nth(i)).toHaveAttribute('href', new RegExp(`^/#${p.anchor}$`));
+        // Root-relative to the site base, so it works from About as well as from Compliance.
+        await expect(jump.nth(i)).toHaveAttribute('href', new RegExp(`^/compliance/#${p.anchor}$`));
       }
 
       await expect(footer.locator('.footer__fine')).toHaveText('No tracking, cookies, or forms on this site.');
@@ -85,16 +85,16 @@ for (const route of ['/', '/about/']) {
 
 test('a project jump link moves to its section from the footer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto('/');
+  await page.goto('/compliance/');
   await page.locator('footer#contact').getByRole('link', { name: /^Manage:/ }).click();
-  await expect(page).toHaveURL(/#nist-browser$/);
+  await expect(page).toHaveURL(/\/compliance\/#nist-browser$/);
   await expect(page.locator('#nist-browser h2')).toBeInViewport();
 });
 
-test('jump links from About lead to the Landing sections', async ({ page }) => {
-  await page.goto('/about/');
+test('jump links from About lead to the Compliance sections', async ({ page }) => {
+  await page.goto('/');
   await page.locator('footer#contact').getByRole('link', { name: /^Enforce:/ }).click();
-  await expect(page).toHaveURL(/\/#azure$/);
+  await expect(page).toHaveURL(/\/compliance\/#azure$/);
   await expect(page.locator('#azure h2')).toBeVisible();
 });
 
@@ -102,7 +102,7 @@ test.describe('contact footer, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('all content is present', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('footer#contact a')).toHaveCount(6);
     await expect(page.locator('footer#contact')).toContainText('No tracking, cookies, or forms on this site.');
   });
@@ -133,7 +133,7 @@ test('no phone number or postal address appears in the built pages', () => {
 
 // The footer claims "No tracking, cookies, or forms on this site", so check it across the build.
 test('the site sets no cookies, has no forms and no script touches cookies or web storage', async ({ page, context }) => {
-  for (const route of ['/', '/about/']) {
+  for (const route of ['/compliance/', '/']) {
     await page.goto(route, { waitUntil: 'networkidle' });
     await expect(page.locator('form, input, textarea, select')).toHaveCount(0);
   }

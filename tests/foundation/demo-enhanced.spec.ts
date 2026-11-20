@@ -32,7 +32,7 @@ const resolveColor = (page: Page, css: string) =>
 // The demo is built at load; this waits for it and puts it in view.
 async function enhanced(page: Page, viewport = wide) {
   await page.setViewportSize(viewport);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/compliance/', { waitUntil: 'networkidle' });
   await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
   await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
   await frames(page);
@@ -56,7 +56,7 @@ async function countFinalBeats(page: Page) {
 }
 async function enhancedCounting(page: Page) {
   await page.setViewportSize(wide);
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/compliance/', { waitUntil: 'networkidle' });
   const count = await countFinalBeats(page);
   await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
   await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
@@ -71,7 +71,7 @@ async function toLast(page: Page) {
 test.describe('the built demo', () => {
   test('is built at load, whatever the width; the static bar and list are in the page but not displayed', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
     expect(await scrollY(page)).toBe(0);
     await expect(page.locator('[data-demo-stage] [data-demo-title]')).toHaveText('Demo of the live tool · step through it');
@@ -85,7 +85,7 @@ test.describe('the built demo', () => {
   test('is an ordinary block: not sticky, between 560px and 800px tall, and the page is far shorter than with the static list', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     const staticHeight = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
@@ -187,14 +187,14 @@ test.describe('the built demo', () => {
 
   test('a page opened on an anchor below the demo lands on it, though the stage is built while it glides there', async ({ page }) => {
     await page.setViewportSize(wide);
-    await page.goto('/#azure', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/#azure', { waitUntil: 'networkidle' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
     await page.waitForTimeout(800);
     const top = await page.locator('#azure').evaluate((el) => el.getBoundingClientRect().top);
     expect(top).toBeGreaterThan(-5);
     expect(top).toBeLessThan(200);
     expect(await scrollY(page)).toBeGreaterThan(1000);
-    await page.goto('/#contact', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/#contact', { waitUntil: 'networkidle' });
     await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '');
     await page.waitForTimeout(800);
     await expect(page.locator('#contact')).toBeInViewport();
@@ -416,7 +416,7 @@ test.describe('the demo falls back to the static sequence', () => {
   test('the demo module fails to load', async ({ page }) => {
     await page.route(/\/demo\.[\w-]+\.js$/, (route) => route.abort());
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expectStatic(page);
   });
 
@@ -436,7 +436,7 @@ test.describe('the demo falls back to the static sequence', () => {
       } as typeof add;
     });
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect.poll(() => page.evaluate(() => (window as unknown as { readySet: number }).readySet)).toBe(1);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
@@ -450,7 +450,7 @@ test.describe('the demo falls back to the static sequence', () => {
       new MutationObserver(() => document.querySelector('[data-demo-root] > [data-demo-bar]')?.remove()).observe(document, { childList: true, subtree: true });
     });
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await page.waitForTimeout(500);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
     await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
@@ -461,7 +461,7 @@ test.describe('the demo falls back to the static sequence', () => {
     test.use({ reducedMotion: 'reduce' });
     test('the static sequence stays, at a laptop and at a phone width', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       await expectStatic(page);
       await page.setViewportSize(phone);
       await expectStatic(page);
@@ -472,7 +472,7 @@ test.describe('the demo falls back to the static sequence', () => {
     test.use({ javaScriptEnabled: false });
     test('the static sequence stays', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/');
+      await page.goto('/compliance/');
       await expect(page.locator('[data-demo-stage]')).toHaveCount(0);
       await expect(page.locator('[data-demo-root] [data-demo-steps] > li')).toHaveCount(8);
     });
@@ -637,7 +637,7 @@ test.describe('mode changes and the reader\'s place', () => {
   test('a page loaded under reduced motion builds nothing until the mode allows it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await page.waitForTimeout(500);
     await expect(page.locator('[data-demo-root]')).not.toHaveAttribute('data-demo-ready', /.*/);
@@ -655,7 +655,7 @@ test.describe('mode changes and the reader\'s place', () => {
     });
     await page.setViewportSize(wide);
     const requested = page.waitForRequest(chunk);
-    await page.goto('/', { waitUntil: 'commit' });
+    await page.goto('/compliance/', { waitUntil: 'commit' });
     await requested;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');

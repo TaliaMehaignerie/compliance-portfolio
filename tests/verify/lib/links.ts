@@ -4,7 +4,7 @@
 export type LinkRef = { tag: string; attr: string; value: string };
 
 export type SiteFiles = {
-  exists(path: string): boolean; // path relative to the build folder, e.g. 'about/index.html'
+  exists(path: string): boolean; // path relative to the build folder, e.g. 'compliance/index.html'
   read(path: string): string | undefined;
 };
 
@@ -37,7 +37,7 @@ function hasId(html: string, id: string): boolean {
 
 const fakeOrigin = 'http://site.invalid';
 
-// `route` is the page's path below `base` ('' or 'about/'). Returns one string per broken link.
+// `route` is the page's path below `base` ('' or 'compliance/'). Returns one string per broken link.
 export function checkInternalLinks(options: { route: string; html: string; base: string; files: SiteFiles }): string[] {
   const { route, html, base, files } = options;
   const pagePath = `${base}${route}`;

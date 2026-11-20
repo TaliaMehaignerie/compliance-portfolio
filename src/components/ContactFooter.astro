@@ -1,5 +1,5 @@
 ---
-// The shared contact footer. The project jump links go through url('/#…'), so they work from any
+// The shared contact footer. The project jump links go through url('/compliance/#…'), so they work from any
 // page; labels and order come from projects.json, so they cannot disagree with the sections.
 import { getCollection } from 'astro:content';
 import { contact } from '../config/contact.ts';
@@ -17,10 +17,10 @@ const projects = sortByStage((await getCollection('projects')).map((entry) => en
   <nav class="footer__links" aria-label="Contact">
     <a href={`mailto:${contact.email}`}>Email</a>
     <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
-    <a href={url('/about/')}>About</a>
+    <a href={url('/')}>About</a>
   </nav>
   <nav class="footer__links footer__jump" aria-label="Projects">
-    {projects.map((project) => <a href={url(`/#${project.anchor}`)}>{project.stage}: {project.title}</a>)}
+    {projects.map((project) => <a href={url(`/compliance/#${project.anchor}`)}>{project.stage}: {project.title}</a>)}
   </nav>
   <p class="footer__fine">No tracking, cookies, or forms on this site.</p>
   <Cat pose="curled" place="card" />

@@ -11,7 +11,7 @@ export function origin(target: Target): string {
   return `http://localhost:${target.port}`;
 }
 
-// `route` is a page's path below the base, e.g. '' or 'about/'.
+// `route` is a page's path below the base, e.g. '' or 'compliance/'.
 export function pageUrl(target: Target, route: string): string {
   return `${origin(target)}${target.base}${route}`;
 }

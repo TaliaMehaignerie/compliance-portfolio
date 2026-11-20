@@ -36,7 +36,7 @@ async function boxes(page: Page) {
 test.describe('about page: wide', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/about/');
+    await page.goto('/');
   });
 
   test('header, intro row, four sections in order, then the footer', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('about page: wide', () => {
     expect(order).toEqual([...order].sort((x, y) => x - y));
   });
 
-  test('header: name links home, Email and LinkedIn only, Landing is unchanged', async ({ page }) => {
+  test('header: name links home, Email and LinkedIn only, the Compliance header is unchanged', async ({ page }) => {
     const header = page.locator('header.page-header');
     const name = header.locator('.page-header__name a');
     await expect(name).toHaveText(contact.name);
@@ -68,10 +68,10 @@ test.describe('about page: wide', () => {
     await expect(links.nth(1)).toHaveAccessibleName(/LinkedIn.*opens in new tab/);
     await expect(header.getByRole('link', { name: 'About' })).toHaveCount(0);
 
-    await page.goto('/');
-    const landing = page.locator('header.page-header');
-    await expect(landing.locator('.page-header__name a')).toHaveCount(0);
-    await expect(landing.getByRole('link')).toHaveCount(3);
+    await page.goto('/compliance/');
+    const compliance = page.locator('header.page-header');
+    await expect(compliance.locator('.page-header__name a')).toHaveCount(0);
+    await expect(compliance.getByRole('link')).toHaveCount(3);
   });
 
   test('intro row: 72px below the header, 4:5 photo 220px wide left of the text with a 40px gap', async ({ page }) => {
@@ -222,7 +222,7 @@ test.describe('about page: wide', () => {
 test.describe('about page: phone', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/about/');
+    await page.goto('/');
   });
 
   test('photo above text with a 20px gap, spacing tightens, no horizontal scroll', async ({ page }) => {
@@ -268,7 +268,7 @@ test.describe('about page, JS off', () => {
 
   test('all content is present and the toggletips open natively', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/about/');
+    await page.goto('/');
     await expect(page.locator('h1')).toHaveText('About me');
     await expect(page.locator('main h2')).toHaveText(sectionHeadings);
     await expect(page.locator('[data-section="internship"] h3')).toHaveText(decisionTitles);
@@ -282,7 +282,7 @@ test('the visible text is the same with JS on and off', async ({ browser, baseUR
   const read = async (javaScriptEnabled: boolean) => {
     const context = await browser.newContext({ javaScriptEnabled, viewport: { width: 1280, height: 800 }, baseURL: baseURL! });
     const page = await context.newPage();
-    await page.goto('/about/');
+    await page.goto('/');
     const text = await page.locator('body').innerText();
     await context.close();
     return text;

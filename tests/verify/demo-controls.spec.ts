@@ -13,7 +13,7 @@ const phone = { width: 390, height: 844 };
 const beatCount = 8;
 
 async function open(page: Page) {
-  await page.goto(pageUrl(targets.default, ''), { waitUntil: 'networkidle' });
+  await page.goto(pageUrl(targets.default, 'compliance/'), { waitUntil: 'networkidle' });
   await expect(page.locator('[data-demo-root]')).toHaveAttribute('data-demo-ready', '', { timeout: 10_000 });
   await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));

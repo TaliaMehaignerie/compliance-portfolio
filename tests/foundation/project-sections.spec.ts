@@ -16,7 +16,7 @@ const scopeIds = ['gap-analysis', 'azure'];
 test.describe('project sections', () => {
   test('order: gap analysis, NIST browser, Azure, 64px apart, h2 titles', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const sections = page.locator('main section.project');
     await expect(sections).toHaveCount(3);
     expect(await sections.evaluateAll((els) => els.map((el) => el.id))).toEqual(order);
@@ -37,7 +37,7 @@ test.describe('project sections', () => {
   });
 
   test('scope card: stage, title, badge, dl, deliverables, note; no AI note or image', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const id of scopeIds) {
       const data = byId(id) as Scope;
       const section = page.locator(`#${id}`);
@@ -64,7 +64,7 @@ test.describe('project sections', () => {
   });
 
   test('scope cards make no completion claims', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const id of scopeIds) {
       const text = await page.locator(`#${id}`).innerText();
       expect(text).not.toMatch(/\b(completed?|shipped|now live|is live|available now)\b/i);
@@ -73,7 +73,7 @@ test.describe('project sections', () => {
   });
 
   test('live shell: stage, title, Live badge and description', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const data = byId('nist-browser') as Live;
     const section = page.locator('#nist-browser');
     await expect(section.locator('.project__stage')).toHaveText(data.stage);
@@ -86,7 +86,7 @@ test.describe('project sections', () => {
   });
 
   test('badge: dot, label, 1px border at 40% of the status color, sunken fill at 75%', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const styles = await page.evaluate(() => {
       const probe = (css: string, prop: 'color' | 'backgroundColor') => {
         const el = document.createElement('div');
@@ -131,7 +131,7 @@ test.describe('project sections', () => {
 
   test('scope card list: 100px term column, 12px row and 20px column gaps, shelf edge', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const grid = await page.locator('#gap-analysis dl').evaluate((el) => {
       const s = getComputedStyle(el);
       return { cols: s.gridTemplateColumns.split(' ')[0], row: s.rowGap, col: s.columnGap };
@@ -147,7 +147,7 @@ test.describe('project sections', () => {
 
   test('bridges: after Assess and Manage, in the section, 28px below the card, muted, left-aligned', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('p.bridge')).toHaveCount(2);
     await expect(page.locator('#gap-analysis p.bridge')).toHaveText(
       'An assessment leaves a list of decisions to make and track. The next project is the tool I built for that.',
@@ -183,7 +183,7 @@ test.describe('project sections', () => {
 
   test('phone: dl stacks and nothing scrolls horizontally', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const id of scopeIds) {
       const cols = await page.locator(`#${id} dl`).evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
       expect(cols).toBe(1);
@@ -199,15 +199,15 @@ test.describe('project sections', () => {
 
   test('deep link: /#azure opens on that section', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/#azure');
+    await page.goto('/compliance/#azure');
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     // The page is short enough that Azure may not reach the very top, so it only has to be on screen.
     await expect(page.locator('#azure h2')).toBeInViewport();
     await expect(page.locator('h1')).not.toBeInViewport();
   });
 
-  test('unknown hash: /#nope loads the top of Landing', async ({ page }) => {
-    await page.goto('/#nope');
+  test('unknown hash: /#nope loads the top of the Compliance page', async ({ page }) => {
+    await page.goto('/compliance/#nope');
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator('h1')).toBeInViewport();
   });
@@ -217,7 +217,7 @@ test.describe('project sections, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('every section renders its content without JS', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const id of order) {
       await expect(page.locator(`#${id} h2`)).toBeVisible();
       await expect(page.locator(`#${id} .badge`)).toBeVisible();

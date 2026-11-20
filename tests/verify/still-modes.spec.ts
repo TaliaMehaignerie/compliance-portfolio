@@ -48,7 +48,7 @@ for (const { name, viewport, options } of stillModes) {
     test.skip(!easterEgg || !cat, 'the egg flag is off: there is no window');
     const context = await browser.newContext({ viewport, ...options });
     const page = await context.newPage();
-    await page.goto(pageUrl(targets.default, 'about/'), { waitUntil: 'networkidle' });
+    await page.goto(pageUrl(targets.default, ''), { waitUntil: 'networkidle' });
     for (let i = 0; i < 5; i++) await page.locator('[data-cat-button]').first().click({ force: true });
     await page.locator('html[data-egg="open"]').waitFor({ timeout: 10_000 });
     await page.locator('[data-egg-window][data-egg-shown]').waitFor({ timeout: 10_000 });

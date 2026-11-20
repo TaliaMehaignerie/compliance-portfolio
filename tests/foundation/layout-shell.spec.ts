@@ -46,7 +46,7 @@ test.describe('motion gate and layout', () => {
   test('desktop sets all three attributes before first paint', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/compliance/', { waitUntil: 'domcontentloaded' });
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-motion', 'full');
     await expect(html).toHaveAttribute('data-width', 'wide');
@@ -63,7 +63,7 @@ test.describe('motion gate and layout', () => {
   test('reduced motion flips at runtime and fires one event', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.evaluate((name) => {
       (window as unknown as { seen: unknown[] }).seen = [];
       document.addEventListener(name, (e) => (window as unknown as { seen: unknown[] }).seen.push((e as CustomEvent).detail));
@@ -75,7 +75,7 @@ test.describe('motion gate and layout', () => {
   });
 
   test('width bands follow the breakpoints', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const cases: [number, string][] = [
       [390, 'phone'],
       [phone, 'phone'],
@@ -90,7 +90,7 @@ test.describe('motion gate and layout', () => {
 
   test('phone: no horizontal scroll and 16px side margins', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const fit = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -104,7 +104,7 @@ test.describe('motion gate and layout', () => {
 
   test('desktop: a centered 900px border-box column with 56px padding', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const column = await page.evaluate(() => {
       const el = document.querySelector('.page')!;
       return { width: el.getBoundingClientRect().width, pad: getComputedStyle(el).paddingLeft };
@@ -113,7 +113,7 @@ test.describe('motion gate and layout', () => {
   });
 
   test('keyboard focus shows a 2px focus-ring outline', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.keyboard.press('Tab');
     const ring = await page.evaluate(() => {
       const el = document.activeElement!;
@@ -126,7 +126,7 @@ test.describe('motion gate and layout', () => {
   test('every request is same-origin and fonts load from _astro', async ({ page, baseURL }) => {
     const urls: string[] = [];
     page.on('request', (r) => urls.push(r.url()));
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     const foreign = urls.filter((u) => !u.startsWith(baseURL!) && !u.startsWith('data:'));
     expect(foreign).toEqual([]);
     expect(urls.some((u) => u.includes('/_astro/fonts/'))).toBe(true);
@@ -140,7 +140,7 @@ test.describe('touch phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('loads as a coarse-pointer phone', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const html = page.locator('html');
     await expect(html).toHaveAttribute('data-width', 'phone');
     await expect(html).toHaveAttribute('data-pointer', 'coarse');
@@ -151,7 +151,7 @@ test.describe('JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('no gate attributes; the dawn gradient is the page background', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const html = page.locator('html');
     for (const attr of ['data-motion', 'data-width', 'data-pointer']) {
       await expect(html).not.toHaveAttribute(attr, /.*/);

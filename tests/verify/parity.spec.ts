@@ -50,7 +50,7 @@ for (const { route } of pages) {
 // without JS gets: the same eight labels and captions, in the same order.
 for (const viewport of widths) {
   test(`the stepping demo shows the same labels and captions as the static sequence: ${viewport.width}px`, async ({ browser }) => {
-    const url = pageUrl(targets.default, '');
+    const url = pageUrl(targets.default, 'compliance/');
     const off = await browser.newContext({ viewport, javaScriptEnabled: false });
     const offPage = await off.newPage();
     await offPage.goto(url, { waitUntil: 'networkidle' });

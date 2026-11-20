@@ -15,7 +15,7 @@ interface Props {
 
 const {
   title = 'Portfolio',
-  description = "A compliance analyst's portfolio: three projects across the compliance lifecycle.",
+  description = "Talia Mehaignerie's portfolio: compliance and SOC analyst projects, and the person behind them.",
 } = Astro.props;
 
 const pageUrl = new URL(Astro.url.pathname, site).href;
@@ -38,7 +38,7 @@ const ogImage = new URL(url('/og.png'), site).href;
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Portfolio: compliance analyst" />
+    <meta property="og:image:alt" content="Portfolio" />
     <meta name="twitter:card" content="summary_large_image" />
 
     <Font cssVariable="--font-sans" preload />

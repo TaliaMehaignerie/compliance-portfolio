@@ -10,7 +10,7 @@ const headerSpacing = () => {
 test.describe('landing top', () => {
   test('header: name left, Email / LinkedIn / About right, no jump links', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const header = page.locator('header.page-header');
     await expect(header.locator('.page-header__name')).toHaveText(contact.name);
     await expect(header.locator('.page-header__name a')).toHaveCount(0);
@@ -32,7 +32,7 @@ test.describe('landing top', () => {
 
     const about = links.nth(2);
     await expect(about).toHaveText('About');
-    await expect(about).toHaveAttribute('href', /\/about\/$/);
+    await expect(about).toHaveAttribute('href', /^\/$/);
     await expect(about).not.toHaveAttribute('target', /.*/);
 
     // No project jump links anywhere in the header.
@@ -47,18 +47,18 @@ test.describe('landing top', () => {
 
   test('header spacing: 22px above and 64px below (room for the cat), 20px between links', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     expect(await page.evaluate(headerSpacing)).toEqual({ top: '22px', bottom: '64px', gap: '20px' });
   });
 
   test('phone header spacing: 16px above and between links, 52px below (room for the cat)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     expect(await page.evaluate(headerSpacing)).toEqual({ top: '16px', bottom: '52px', gap: '16px' });
   });
 
   test('summary card: hook, eyebrow, single h1, lede, three chips, no links', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const card = page.locator('[data-section="summary"]');
     await expect(card).toHaveCount(1);
     await expect(card.getByText('Portfolio', { exact: true })).toBeVisible();
@@ -71,7 +71,7 @@ test.describe('landing top', () => {
   });
 
   test('the page does not introduce a fictional company: the diagram leads straight into the projects', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('p.narrative')).toHaveCount(0);
     // Outside the project sections themselves (the Assess card's own goal may say it) nothing names a fictional company.
     const outside = await page.evaluate(() => [...document.querySelectorAll('main > :not(section.project)')].map((el) => (el as HTMLElement).innerText).join(' '));
@@ -82,7 +82,7 @@ test.describe('landing top', () => {
   });
 
   test('copy: no exclamation marks, no AI in the lede, TAL notes are bracketed', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const text = await page.locator('body').innerText();
     expect(text).not.toContain('!');
     expect(await page.locator('[data-section="summary"] .summary__lede').innerText()).not.toMatch(/\bAI\b/);
@@ -94,7 +94,7 @@ test.describe('landing top', () => {
 
   test('phone: no horizontal scroll, display type is 36px', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const fit = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
@@ -106,21 +106,21 @@ test.describe('landing top', () => {
 
   test('wide: display type is 44px and the first Tab stop is the Email link', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontSize)).toBe('44px');
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveText('Email');
   });
 
-  test('the About link leads to the About page, and the name there leads back', async ({ page }) => {
-    await page.goto('/');
+  test('the About link leads to the home page, which is About, and its name link stays there', async ({ page }) => {
+    await page.goto('/compliance/');
     await page.locator('header.page-header').getByRole('link', { name: 'About' }).click();
-    await expect(page).toHaveURL(/\/about\/$/);
+    await expect(page).toHaveURL(/localhost:\d+\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('About me');
     await expect(page.locator('main')).toContainText('[TAL:');
     await page.locator('header.page-header .page-header__name a').click();
     await expect(page).toHaveURL(/localhost:\d+\/$/);
-    await expect(page.locator('[data-section="summary"] h1')).toHaveText(contact.name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('About me');
   });
 });
 
@@ -128,7 +128,7 @@ test.describe('landing top, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('all content is present', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-section="summary"] h1')).toHaveText(contact.name);
     await expect(page.locator('header.page-header').getByRole('link')).toHaveCount(3);
     await expect(page.getByRole('navigation', { name: 'Project lifecycle' })).toBeVisible();

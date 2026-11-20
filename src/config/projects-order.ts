@@ -1,6 +1,6 @@
 import type { Project } from './projects-schema.ts';
 
-// Landing shows projects in lifecycle order, never in collection or file order. A Record, so
+// The Compliance page shows projects in lifecycle order, never in collection or file order. A Record, so
 // adding a stage to the schema fails `astro check` until it is ranked here.
 const rank: Record<Project['stage'], number> = { Assess: 0, Manage: 1, Enforce: 2 };
 

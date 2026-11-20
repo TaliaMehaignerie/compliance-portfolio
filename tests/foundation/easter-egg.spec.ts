@@ -9,7 +9,7 @@ const wide = { width: 1280, height: 800 };
 
 async function ready(page: Page, size = wide) {
   await page.setViewportSize(size);
-  await page.goto('/about/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'networkidle' });
   // The buttons are there with JS on, whatever the motion or width (the idle life is only under full motion).
   await expect(page.locator('[data-cat-button]')).toHaveCount(3);
 }
@@ -28,7 +28,7 @@ test.describe('the easter egg: pet count and hint', () => {
       opacity: '0',
       position: 'fixed',
     });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect(page.locator('[data-egg-outline]')).toHaveCount(0);
     expect(await page.evaluate(() => [...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src')).filter((src) => /egg/i.test(src ?? '')))).toEqual([]);
   });

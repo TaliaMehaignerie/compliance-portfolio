@@ -124,7 +124,7 @@ for (const { route } of pages) {
 
       // The demo's own text (bar, caption, tracker) is only in the built stage, so sample it on its first beat
       // and on the Hard block beat (stepped to by its id).
-      if (route === '') {
+      if (route === 'compliance/') {
         await page.locator('[data-demo-root][data-demo-ready]').waitFor({ timeout: 10_000 });
         await page.locator('[data-demo-stage]').scrollIntoViewIfNeeded();
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -137,7 +137,7 @@ for (const { route } of pages) {
 
       // About with the egg's window open: the page text shows through the opening over the scene, and the Close
       // window button sits on the wall. Five pets open it; it is sampled once it has settled.
-      if (route === 'about/' && easterEgg && cat) {
+      if (route === '' && easterEgg && cat) {
         for (let i = 0; i < 5; i++) await page.locator('[data-cat-button]').first().click({ force: true });
         await page.locator('html[data-egg="open"]').waitFor({ timeout: 10_000 });
         await page.locator('[data-egg-window][data-egg-shown]').waitFor({ timeout: 10_000 });

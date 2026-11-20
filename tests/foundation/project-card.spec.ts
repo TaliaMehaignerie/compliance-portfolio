@@ -42,7 +42,7 @@ const readButton = (loc: Locator) =>
 test.describe('manage project card', () => {
   test('live card: head, description, decision, stack, buttons, closed AI note, in that order', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const section = page.locator('#nist-browser');
     await expect(section.locator('.project__stage')).toHaveText(data.stage);
     await expect(section.locator('h2')).toHaveText(data.title);
@@ -70,7 +70,7 @@ test.describe('manage project card', () => {
   });
 
   test('stack line uses meta type', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const s = await page.locator('#nist-browser .project__stack').evaluate((el) => {
       const c = getComputedStyle(el);
       return { family: c.fontFamily, size: c.fontSize };
@@ -80,7 +80,7 @@ test.describe('manage project card', () => {
   });
 
   test('buttons: primary to the live tool, ghost to the repo, new tab, glyph, accessible name', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const primary = page.locator('#nist-browser a.btn--primary');
     const ghost = page.locator('#nist-browser a.btn--ghost');
     await expect(page.locator('#nist-browser .project__buttons a')).toHaveCount(2);
@@ -100,7 +100,7 @@ test.describe('manage project card', () => {
   });
 
   test('button styles and hover colors beat the global link hover', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const primary = page.locator('#nist-browser a.btn--primary');
     const ghost = page.locator('#nist-browser a.btn--ghost');
 
@@ -127,7 +127,7 @@ test.describe('manage project card', () => {
   });
 
   test('keyboard focus shows the 2px focus ring on both buttons', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const ring = await resolve(page, 'var(--color-focus-ring)', 'color');
     for (const sel of ['a.btn--primary', 'a.btn--ghost']) {
       const link = page.locator(`#nist-browser ${sel}`);
@@ -145,7 +145,7 @@ test.describe('manage project card', () => {
   });
 
   test('AI note styling: sunken, radius xl, paddings, 15px body, three labelled parts', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const details = page.locator('#nist-browser details');
     const s = await details.evaluate((el) => {
       const c = getComputedStyle(el);
@@ -181,7 +181,7 @@ test.describe('manage project card', () => {
   });
 
   test('AI note chevron is text-muted and turns 90 degrees when open', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const details = page.locator('#nist-browser details');
     const chevron = () =>
       details.locator('summary').evaluate((el) => {
@@ -201,7 +201,7 @@ test.describe('manage project card', () => {
 
   test('phone: card fits at 390px with no horizontal scroll, buttons inside the card', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.locator('#nist-browser summary').click();
     const fit = await page.evaluate(() => {
       const card = document.querySelector('#nist-browser .project__card')!.getBoundingClientRect();
@@ -217,7 +217,7 @@ test.describe('manage project card', () => {
   });
 
   test('scope cards carry no AI note or buttons', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     for (const id of ['gap-analysis', 'azure']) {
       await expect(page.locator(`#${id} details, #${id} .btn`)).toHaveCount(0);
     }
@@ -228,7 +228,7 @@ test.describe('manage project card, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('AI note toggles natively by click, Enter and Space; closed again on reload', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const details = page.locator('#nist-browser details');
     const summary = details.locator('summary');
     const isOpen = () => details.evaluate((el: HTMLDetailsElement) => el.open);
@@ -256,7 +256,7 @@ test.describe('manage project card, JS off', () => {
   });
 
   test('decision and buttons render without JS', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('#nist-browser .btn')).toHaveCount(2);
     await expect(page.locator('#nist-browser .project__decision')).toContainText(data.decision.point);
   });

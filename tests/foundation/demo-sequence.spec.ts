@@ -95,7 +95,7 @@ test.describe('static demo sequence', () => {
 
   test('sits between the buttons and the AI note, 24px below the buttons, as a data-avoid frame', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const frame = page.locator('#nist-browser [data-demo-root]');
     await expect(frame).toHaveCount(1);
     await expect(frame).toHaveAttribute('data-avoid', '');
@@ -112,7 +112,7 @@ test.describe('static demo sequence', () => {
   });
 
   test('frame styling: sunken, 1px border, radius xl; bar text and a weight-500 skip link', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const frame = page.locator('[data-demo-root]');
     const s = await frame.evaluate((el) => {
       const c = getComputedStyle(el);
@@ -137,7 +137,7 @@ test.describe('static demo sequence', () => {
   });
 
   test('eight steps in beat order, each with a label, a lazy image with alt text and its caption', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const steps = page.locator('[data-demo-root] ol > li');
     await expect(steps).toHaveCount(8);
     for (const [i, id] of demoBeatIds.entries()) {
@@ -160,7 +160,7 @@ test.describe('static demo sequence', () => {
 
   test('list metrics: padding, dividers, caption width and spacing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const m = await page.evaluate(() => {
       const ol = getComputedStyle(document.querySelector('[data-demo-root] ol')!);
       const second = getComputedStyle(document.querySelectorAll('[data-demo-root] li')[1]!);
@@ -173,7 +173,7 @@ test.describe('static demo sequence', () => {
   });
 
   test('only the hard-block label is coral', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const blocked = await colorOf(page, 'var(--color-status-blocked)');
     const colors = await page.locator('[data-demo-step-label]').evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
     expect(colors.map((c) => c === blocked)).toEqual(demoBeatIds.map((id) => id === 'hard-block'));
@@ -187,7 +187,7 @@ test.describe('static demo sequence', () => {
 
   test('Skip demo lands focus and scroll on the AI note summary and leaves it closed', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const skip = page.locator('[data-demo-root] a.demo__skip');
     await expect(skip).toHaveAttribute('href', '#nist-browser-ai-note');
     await skip.click();
@@ -198,7 +198,7 @@ test.describe('static demo sequence', () => {
   });
 
   test('keyboard order in the card: buttons, Skip demo, AI note', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await page.locator('#nist-browser a.btn--ghost').focus();
     await page.keyboard.press('Tab');
     await expect(page.locator('.demo__skip')).toBeFocused();
@@ -208,7 +208,7 @@ test.describe('static demo sequence', () => {
 
   test('phone: all steps present, no horizontal scroll, images inside the frame', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     const fit = await page.evaluate(() => {
       const frame = document.querySelector('[data-demo-root]')!.getBoundingClientRect();
@@ -224,7 +224,7 @@ test.describe('static demo sequence', () => {
   });
 
   test('no other project carries a demo', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('#gap-analysis [data-demo-root], #azure [data-demo-root]')).toHaveCount(0);
   });
 });
@@ -233,7 +233,7 @@ test.describe('static demo sequence, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('all eight steps and captions are in the page, and Skip demo still jumps', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     for (const beat of seed) await expect(page.locator(`[data-demo-beat="${beat.id}"] [data-demo-caption]`)).toHaveText(beat.caption);
     await page.locator('a.demo__skip').click();
@@ -246,7 +246,7 @@ test.describe('static demo sequence, reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('all eight steps and captions are present', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     await expect(page.locator('[data-demo-caption]')).toHaveCount(8);
   });

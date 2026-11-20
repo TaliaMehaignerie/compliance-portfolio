@@ -25,7 +25,7 @@ async function tabTo(page: Page, name: string) {
 
 test.describe('toggletips: markup', () => {
   test('only marked jargon is a toggletip, one per term per section, and no marker text leaks', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const buttons = page.locator('.term__btn');
     await expect(buttons).toHaveText(['organization-defined parameter', 'ISO 27001', 'OSCAL', 'Deny mode']);
     // Plain words are not wrapped: the buttons are exactly the marked terms, each with a popover.
@@ -40,14 +40,14 @@ test.describe('toggletips: markup', () => {
   });
 
   test('a popover starts with the term, an em dash and the definition', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toHaveText(`${odp.term} — ${odp.definition}`, { useInnerText: true });
     await expect(open(page).locator('.term__name')).toHaveText(odp.term);
   });
 
   test('the open definition is in the accessibility tree and the closed one is not', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const section = page.locator('#nist-browser');
     const probe = odp.definition.slice(0, 30);
     expect(await section.ariaSnapshot()).not.toContain(probe);
@@ -59,7 +59,7 @@ test.describe('toggletips: markup', () => {
 test.describe('toggletips: style (UX-DR15)', () => {
   test('term and popover use the tokens', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const probe = (css: string, prop: 'color' | 'backgroundColor') =>
       page.evaluate(
         ([c, p]) => {
@@ -132,7 +132,7 @@ test.describe('toggletips: style (UX-DR15)', () => {
 
   test('opening floats over the page and moves nothing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const tops = () =>
       // The demo is left out: its stage holds paragraphs of its own.
       page.evaluate(() =>
@@ -151,7 +151,7 @@ test.describe('toggletips: style (UX-DR15)', () => {
 
   test('at 390px every popover stays inside the viewport and the page does not scroll sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const buttons = page.locator('.term__btn');
     const count = await buttons.count();
     expect(count).toBeGreaterThan(0);
@@ -185,7 +185,7 @@ test.describe('toggletips: JS on', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('a click opens it and it stays open, including after the pointer leaves', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('html')).toHaveAttribute('data-pointer', 'fine');
     await odpButton(page).click();
     await expect(open(page)).toHaveCount(1);
@@ -195,7 +195,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('Tab to a term opens it; Tab away closes it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await tabTo(page, 'organization-defined parameter');
     await expect(open(page)).toHaveCount(1);
     await expect(open(page)).toContainText(odp.definition);
@@ -209,14 +209,14 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('a term opened by focus stays open when Enter is pressed on it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await tabTo(page, 'organization-defined parameter');
     await page.keyboard.press('Enter');
     await expect(open(page)).toHaveCount(1);
   });
 
   test('hover with a fine pointer opens it and leaving closes it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     await page.mouse.move(5, 5);
@@ -224,7 +224,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('a click while hover has it open keeps it open', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     await odpButton(page).click();
@@ -235,7 +235,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('the pointer can cross the gap from the term onto its definition without closing it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     const { gapX, gapY, popX, popY } = await page.evaluate(() => {
@@ -254,7 +254,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('resting in the gap, away from both, closes it after the short delay', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     const { gapX, gapY } = await page.evaluate(() => {
@@ -269,7 +269,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('only one is open at a time', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toHaveCount(1);
     await isoButton(page).click();
@@ -278,7 +278,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('Esc closes it and focus is on the term, which does not reopen it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -289,7 +289,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('Esc after Tab-opening closes it and keeps focus on the term', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await tabTo(page, 'organization-defined parameter');
     await page.keyboard.press('Escape');
     await expect(open(page)).toHaveCount(0);
@@ -297,7 +297,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('Esc after a hover-open returns focus to the term without reopening it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -309,7 +309,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('an outside click closes it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toHaveCount(1);
     await page.mouse.click(5, 5);
@@ -317,7 +317,7 @@ test.describe('toggletips: JS on', () => {
   });
 
   test('clicking inside the open definition does not close it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await open(page).click();
     await expect(open(page)).toHaveCount(1);
@@ -328,7 +328,7 @@ test.describe('toggletips: coarse pointer', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('a tap opens it and hover does not', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('html')).toHaveAttribute('data-pointer', 'coarse');
     await odpButton(page).scrollIntoViewIfNeeded();
     await odpButton(page).hover();
@@ -343,7 +343,7 @@ test.describe('toggletips: JS off', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1280, height: 800 } });
 
   test('a click opens the definition and Esc closes it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toBeVisible();
     await expect(open(page)).toContainText(odp.definition);
@@ -352,14 +352,14 @@ test.describe('toggletips: JS off', () => {
   });
 
   test('Enter on a focused term opens it', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).focus();
     await page.keyboard.press('Enter');
     await expect(open(page)).toBeVisible();
   });
 
   test('a second term closes the first', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await isoButton(page).click();
     await expect(open(page)).toHaveCount(1);
@@ -370,7 +370,7 @@ test.describe('toggletips: JS off', () => {
 test.describe('toggletips: script blocked', () => {
   test('native popover still works when the module does not load', async ({ page }) => {
     await page.route('**/*.js', (route) => route.abort());
-    await page.goto('/');
+    await page.goto('/compliance/');
     await odpButton(page).click();
     await expect(open(page)).toBeVisible();
     await page.keyboard.press('Escape');

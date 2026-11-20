@@ -32,7 +32,7 @@ const { projects } = Astro.props;
             </li>
           )}
           <li class="life__item">
-            <a class="node" href={url(`#${project.anchor}`)}>
+            <a class="node" href={url(`/compliance/#${project.anchor}`)}>
               <span class="node__stage">{project.stage}</span>
               <span class="node__name">{project.title}</span>
               <StatusBadge status={project.status} />

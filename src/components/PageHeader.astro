@@ -1,5 +1,5 @@
 ---
-// The default header (Landing): name, then Email, LinkedIn and About. The `about` variant is for
+// The default header (Compliance): name, then Email, LinkedIn and About. The `about` variant is for
 // the About page: the name links home and About is left out, since the reader is already there.
 import { contact } from '../config/contact.ts';
 import { url } from '../config/url.ts';
@@ -18,7 +18,7 @@ const onAbout = variant === 'about';
   <nav class="page-header__links" aria-label="Page">
     <a href={`mailto:${contact.email}`}>Email</a>
     <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
-    {!onAbout && <a href={url('/about/')}>About</a>}
+    {!onAbout && <a href={url('/')}>About</a>}
   </nav>
 </header>
 

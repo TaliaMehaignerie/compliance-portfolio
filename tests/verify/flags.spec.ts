@@ -42,7 +42,7 @@ test('the default build carries the scenery bundle only when the flag is on', ()
 
 test('the default build has the cat on both pages only when the flag is on', () => {
   // Catches the alias pointing at the empty component by mistake, which the absence checks cannot.
-  const pages = readTextFiles(targets.default.dir).filter((file) => /(^|\/)(about\/)?index\.html$/.test(file.path));
+  const pages = readTextFiles(targets.default.dir).filter((file) => /(^|\/)(compliance\/)?index\.html$/.test(file.path));
   expect(pages.length).toBeGreaterThanOrEqual(2);
   for (const page of pages) expect(page.text.includes('data-cat-root'), page.path).toBe(exported.cat);
 });

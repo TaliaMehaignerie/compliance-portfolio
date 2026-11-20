@@ -1,0 +1,35 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import SummaryCard from '../../components/SummaryCard.astro';
+import ProjectSection from '../../components/ProjectSection.astro';
+import LifecycleDiagram from '../../components/LifecycleDiagram.astro';
+import ContactFooter from '../../components/ContactFooter.astro';
+import { sortByStage } from '../../config/projects-order.ts';
+import { getCollection } from 'astro:content';
+
+const projects = sortByStage((await getCollection('projects')).map((entry) => entry.data));
+
+// A bridge follows the Assess and Manage cards; Enforce is the last project and has none.
+const bridges: Record<string, string> = {
+  Assess: 'An assessment leaves a list of decisions to make and track. The next project is the tool I built for that.',
+  Manage:
+    'A tool can record those decisions, but it cannot stop a noncompliant deployment. The last project turns the controls into rules the cloud enforces.',
+};
+---
+
+<BaseLayout title="Compliance" description="Three compliance projects across one lifecycle: assess, manage and enforce.">
+  <PageHeader />
+  <main>
+    <SummaryCard />
+    <LifecycleDiagram projects={projects} />
+    {
+      projects.map((project) => (
+        <ProjectSection project={project}>
+          {bridges[project.stage] && <p class="bridge">{bridges[project.stage]}</p>}
+        </ProjectSection>
+      ))
+    }
+  </main>
+  <ContactFooter />
+</BaseLayout>

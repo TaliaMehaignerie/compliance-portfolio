@@ -15,7 +15,7 @@ const resolveColor = (css: string) =>
 test.describe('lifecycle diagram', () => {
   test('sits 28px below the summary card, above the first project, with no heading', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const nav = page.getByRole('navigation', { name: 'Project lifecycle' });
     await expect(nav).toHaveCount(1);
     await expect(nav.getByRole('heading')).toHaveCount(0);
@@ -32,7 +32,7 @@ test.describe('lifecycle diagram', () => {
 
   test('three nodes in order, each with stage, title and a badge that matches its section', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const nodes = page.locator('nav.life a.node');
     await expect(nodes).toHaveCount(3);
     for (const [i, id] of order.entries()) {
@@ -50,7 +50,7 @@ test.describe('lifecycle diagram', () => {
 
   test('nodes are equal width in one row at 1280px, 10px apart', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const boxes = await page.locator('nav.life li.life__item').evaluateAll((els) =>
       els.map((el) => {
         const r = el.getBoundingClientRect();
@@ -67,7 +67,7 @@ test.describe('lifecycle diagram', () => {
   for (const width of [561, 600, 700]) {
     test(`${width}px: three across, badges stay inside their nodes, no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('/');
+      await page.goto('/compliance/');
       const fit = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         outside: [...document.querySelectorAll('nav.life a.node')].map((node) => {
@@ -84,7 +84,7 @@ test.describe('lifecycle diagram', () => {
   }
 
   test('node styling: surface, 1px border, xl radius, 12px 14px padding, mono accent stage', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/compliance/');
     const style = await page.locator('nav.life a.node').first().evaluate((el) => {
       const s = getComputedStyle(el);
       const stage = getComputedStyle(el.querySelector('.node__stage')!);
@@ -99,7 +99,7 @@ test.describe('lifecycle diagram', () => {
 
   test('hover gives an accent border; keyboard focus adds the 2px focus ring at offset 2px', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const accent = (await page.evaluate(resolveColor('var(--color-accent)'))) as string;
     const ring = (await page.evaluate(resolveColor('var(--color-focus-ring)'))) as string;
     const node = page.locator('nav.life a.node').nth(1);
@@ -125,7 +125,7 @@ test.describe('lifecycle diagram', () => {
 
   test('phone: nodes stack full width 6px apart with downward arrows, no horizontal scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const layout = await page.evaluate(() => {
       const items = [...document.querySelectorAll('nav.life li.life__item')].map((el) => el.getBoundingClientRect());
       const arrows = [...document.querySelectorAll('nav.life li.life__arrow')].map((el) => getComputedStyle(el).transform);
@@ -157,7 +157,7 @@ test.describe('lifecycle diagram', () => {
   test('click moves the hash and scrolls; smooth under full motion, instant under reduced', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
     await page.locator('nav.life a.node').nth(2).click();
     await expect(page).toHaveURL(/#azure$/);
@@ -170,7 +170,7 @@ test.describe('lifecycle diagram', () => {
 
   test('keyboard: Tab reaches each node and Enter jumps to its section', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     const first = page.locator('nav.life a.node').first();
     await first.focus();
     await page.keyboard.press('Tab');
@@ -186,7 +186,7 @@ test.describe('lifecycle diagram, JS off', () => {
 
   test('nodes are plain anchors that still jump', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 500 });
-    await page.goto('/');
+    await page.goto('/compliance/');
     await expect(page.locator('html')).not.toHaveAttribute('data-motion', /.*/);
     await expect(page.locator('nav.life a.node')).toHaveCount(3);
     await page.locator('nav.life a.node').nth(2).click();

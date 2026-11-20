@@ -46,7 +46,7 @@ const layerColor = (page: Page, name: string) =>
     return v;
   }, name);
 
-async function ready(page: Page, path = '/') {
+async function ready(page: Page, path = '/compliance/') {
   await page.setViewportSize(wide);
   await page.goto(path, { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
@@ -149,7 +149,7 @@ test.describe('scenery layer', () => {
   });
 
   test('the same layer is on the About page', async ({ page }) => {
-    await ready(page, '/about/');
+    await ready(page, '/');
     await expect(page.locator('[data-scenery-root] > [data-scenery-plane]')).toHaveCount(planes.length);
   });
 
@@ -177,7 +177,7 @@ test.describe('scenery layer: static gradient fallbacks', () => {
 
   test('phone width', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expectStatic(page);
   });
 
@@ -185,7 +185,7 @@ test.describe('scenery layer: static gradient fallbacks', () => {
     test.use({ reducedMotion: 'reduce' });
     test('static gradient', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       await expectStatic(page);
     });
   });
@@ -194,7 +194,7 @@ test.describe('scenery layer: static gradient fallbacks', () => {
     test.use({ javaScriptEnabled: false });
     test('static gradient', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/');
+      await page.goto('/compliance/');
       expect(await page.locator('[data-scenery-root]').evaluate((el) => getComputedStyle(el).display)).toBe('none');
       expect(await gradient(page)).toContain('linear-gradient');
     });
@@ -203,7 +203,7 @@ test.describe('scenery layer: static gradient fallbacks', () => {
   test('the script fails to load', async ({ page }) => {
     await page.route(/Scenery[\w.-]*\.js$/, (route) => route.abort());
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expectStatic(page);
   });
 
@@ -219,7 +219,7 @@ test.describe('scenery layer: static gradient fallbacks', () => {
       }).observe(document, { childList: true, subtree: true });
     });
     await page.setViewportSize(wide);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expectStatic(page);
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('#nist-browser')).toBeVisible();
@@ -312,7 +312,7 @@ function expectWeights(actual: { w1: number; w2: number; progress: number }, w1:
 const opacityOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => Number(getComputedStyle(el).opacity));
 
 test.describe('scenery layer: night to dawn', () => {
-  for (const path of ['/', '/about/']) {
+  for (const path of ['/compliance/', '/']) {
     test(`${path}: sky, clouds and ridges are the Top, Middle and End tokens at the top, middle and bottom, and reverse`, async ({ page }) => {
       await ready(page, path);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), 'page must scroll').toBeGreaterThan(400);
@@ -410,7 +410,7 @@ test.describe('scenery layer: night to dawn', () => {
 
   test('a page that does not scroll stays at night', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 20000 });
-    await page.goto('/about/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(await weights(page)).toMatchObject({ w1: 0, w2: 0, progress: 0 });
@@ -433,7 +433,7 @@ test.describe('scenery layer: night to dawn', () => {
 
   test('a narrow gutter fades the sun and keeps it clear of the reading column', async ({ page }) => {
     await page.setViewportSize({ width: 1000, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
     await scrollToProgress(page, 1);
     const room = await opacityOf(page, '[data-scenery-plane="sun"]');
@@ -600,7 +600,7 @@ test.describe('scenery layer: living details', () => {
   for (const size of [wide, { width: 1920, height: 800 }]) {
     test(`a cloud sits 60px either side of its middle at the ends of its animation (${size.width}px wide)`, async ({ page }) => {
       await page.setViewportSize(size);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
       const clouds = await page.evaluate(() => {
         const out: { start: number; middle: number; end: number }[] = [];
@@ -679,7 +679,7 @@ test.describe('scenery layer: living details', () => {
         room: (document.querySelector('[data-scenery-root]') as HTMLElement).style.getPropertyValue('--scenery-bird-room'),
       }));
     await page.setViewportSize({ width: 1030, height: 800 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
     expect(await lane()).toEqual({ width: 0, opacity: '0', room: '0' });
     await page.setViewportSize({ width: 1200, height: 800 });
@@ -693,7 +693,7 @@ test.describe('scenery layer: living details', () => {
   for (const size of [wide, { width: 1920, height: 600 }]) {
     test(`the mid-ridge trees and the front-ridge tree line sway about their base, at most 2 degrees on screen (${size.width} x ${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
       const swings = await page.evaluate(() => {
         const out: { name: string; angles: number[]; originY: number; height: number; box: string }[] = [];
@@ -868,7 +868,7 @@ test.describe('scenery layer: dawn light', () => {
   for (const size of [{ width: 1280, height: 800 }, { width: 1920, height: 800 }, { width: 2560, height: 800 }, { width: 1920, height: 600 }, { width: 1280, height: 400 }, { width: 1100, height: 1400 }, { width: 3000, height: 700 }]) {
     test(`the sun's glow never reaches a cloud underside (${size.width} x ${size.height})`, async ({ page }) => {
       await page.setViewportSize(size);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-scenery-ready', '');
       await scrollToProgress(page, 1);
       const gap = await page.evaluate(() => {
@@ -980,7 +980,7 @@ test.describe('scenery layer: no living details where the scene is off', () => {
 
   test('phone width has no scenery animation', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/compliance/', { waitUntil: 'networkidle' });
     expect(await sceneryAnimationNames(page)).toEqual([]);
   });
 
@@ -988,7 +988,7 @@ test.describe('scenery layer: no living details where the scene is off', () => {
     test.use({ reducedMotion: 'reduce' });
     test('has no scenery animation', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.goto('/compliance/', { waitUntil: 'networkidle' });
       expect(await sceneryAnimationNames(page)).toEqual([]);
     });
   });
@@ -997,7 +997,7 @@ test.describe('scenery layer: no living details where the scene is off', () => {
     test.use({ javaScriptEnabled: false });
     test('has no scenery animation', async ({ page }) => {
       await page.setViewportSize(wide);
-      await page.goto('/');
+      await page.goto('/compliance/');
       expect(await sceneryAnimationNames(page)).toEqual([]);
     });
   });
