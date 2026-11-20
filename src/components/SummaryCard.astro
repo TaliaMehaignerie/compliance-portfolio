@@ -2,24 +2,19 @@
 import { contact } from '../config/contact.ts';
 import Cat from 'flourish:cat';
 
-// The eyebrow names the page; the lede is the slot, and the Compliance page's own lede is its default.
+// A track page's summary card: the eyebrow names the track and the lede (the slot) summarizes that page's projects.
 interface Props {
-  eyebrow?: string;
+  eyebrow: string;
 }
 
-const { eyebrow = 'Portfolio' } = Astro.props;
+const { eyebrow } = Astro.props;
 const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern'];
 ---
 
 <section class="summary" data-section="summary">
   <p class="summary__eyebrow">{eyebrow}</p>
   <h1 class="summary__name">{contact.name}</h1>
-  <p class="summary__lede">
-    <slot>
-      I'm looking for an entry-level compliance analyst role. This page walks through three projects that follow one
-      compliance lifecycle, from assessing an organization's controls to enforcing them in the cloud.
-    </slot>
-  </p>
+  <p class="summary__lede"><slot /></p>
   <ul class="summary__chips" role="list">
     {chips.map((chip) => <li>{chip}</li>)}
   </ul>

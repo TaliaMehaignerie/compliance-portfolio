@@ -4,8 +4,8 @@ import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { glossaryEntries } from './shown-text.ts';
 
-const sectionHooks = ['about-intro', 'background', 'why-compliance', 'internship', 'outside-work'];
-const sectionHeadings = ['Background', 'Why compliance', 'Internship', 'Outside of work'];
+const sectionHooks = ['about-intro', 'background', 'internship', 'outside-work'];
+const sectionHeadings = ['Background', 'Internship', 'Outside of work'];
 const decisionTitles = [
   'Why BCP and DRP were the critical gaps',
   'What the templates did for the CISO',
@@ -90,11 +90,10 @@ test.describe('about page: wide', () => {
   test('sections: open text 48px apart, muted body about 38em, left-aligned, card 72px below', async ({ page }) => {
     const b = await boxes(page);
     expect(b.background!.top - b['about-intro']!.bottom).toBeCloseTo(48, 0);
-    expect(b['why-compliance']!.top - b.background!.bottom).toBeCloseTo(48, 0);
-    expect(b.internship!.top - b['why-compliance']!.bottom).toBeCloseTo(72, 0);
+    expect(b.internship!.top - b.background!.bottom).toBeCloseTo(72, 0);
     expect(b['outside-work']!.top - b.internship!.bottom).toBeCloseTo(48, 0);
 
-    for (const hook of ['background', 'why-compliance', 'outside-work']) {
+    for (const hook of ['background', 'outside-work']) {
       const style = await page.locator(`[data-section="${hook}"] p`).evaluate((el) => {
         const s = getComputedStyle(el);
         const probe = document.createElement('div');
@@ -211,8 +210,7 @@ test.describe('about page: phone', () => {
     expect(b.text!.top - b.photo!.bottom).toBeCloseTo(20, 0);
     expect(b.photo!.width).toBeCloseTo(220, 0);
     expect(b.background!.top - b['about-intro']!.bottom).toBeCloseTo(40, 0);
-    expect(b['why-compliance']!.top - b.background!.bottom).toBeCloseTo(40, 0);
-    expect(b.internship!.top - b['why-compliance']!.bottom).toBeCloseTo(56, 0);
+    expect(b.internship!.top - b.background!.bottom).toBeCloseTo(56, 0);
     expect(b['outside-work']!.top - b.internship!.bottom).toBeCloseTo(40, 0);
 
     const fit = await page.evaluate(() => ({

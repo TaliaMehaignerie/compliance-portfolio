@@ -17,7 +17,6 @@ const glossary: Glossary = new Map((await getCollection('glossary')).map((entry)
 const seen = {
   'about-intro': new Set<string>(),
   background: new Set<string>(),
-  'why-compliance': new Set<string>(),
   internship: new Set<string>(),
   'outside-work': new Set<string>(),
 };
@@ -76,17 +75,6 @@ const decisions = [
           text="[TAL: a short paragraph in the first person about my background and the path that led me here.]"
           scope="background"
           seen={seen.background}
-        />
-      </p>
-    </section>
-
-    <section class="about-section" data-section="why-compliance">
-      <h2>Why compliance</h2>
-      <p>
-        <RichText glossary={glossary}
-          text="[TAL: a short paragraph in the first person about why I chose compliance and what keeps me interested in it.]"
-          scope="why-compliance"
-          seen={seen['why-compliance']}
         />
       </p>
     </section>

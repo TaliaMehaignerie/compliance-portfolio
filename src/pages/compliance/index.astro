@@ -21,7 +21,10 @@ const bridges: Record<string, string> = {
 <BaseLayout title="Compliance" description="Three compliance projects across one lifecycle: assess, manage and enforce.">
   <PageHeader current="compliance" />
   <main>
-    <SummaryCard />
+    <SummaryCard eyebrow="Compliance">
+      I work through one compliance lifecycle in three projects: assessing an organization's controls against NIST 800-53
+      Moderate, managing the decisions behind them in a web tool, and enforcing them as Azure Policy guardrails in the cloud.
+    </SummaryCard>
     <LifecycleDiagram projects={projects} />
     {
       projects.map((project) => (
