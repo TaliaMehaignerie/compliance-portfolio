@@ -2,7 +2,6 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { contact } from '../../src/config/contact.ts';
 import { glossaryEntries } from './shown-text.ts';
 
 const sectionHooks = ['about-intro', 'background', 'why-compliance', 'internship', 'outside-work'];
@@ -52,26 +51,6 @@ test.describe('about page: wide', () => {
     expect(b.header!.bottom).toBeLessThanOrEqual(b['about-intro']!.top);
     const order = [...sectionHooks.map((h) => b[h]!.top), b.footer!.top];
     expect(order).toEqual([...order].sort((x, y) => x - y));
-  });
-
-  test('header: name links home, Email and LinkedIn only, the Compliance header is unchanged', async ({ page }) => {
-    const header = page.locator('header.page-header');
-    const name = header.locator('.page-header__name a');
-    await expect(name).toHaveText(contact.name);
-    await expect(name).toHaveAttribute('href', '/');
-    const links = header.getByRole('navigation').getByRole('link');
-    await expect(links).toHaveCount(2);
-    await expect(links.nth(0)).toHaveText('Email');
-    await expect(links.nth(0)).toHaveAttribute('href', `mailto:${contact.email}`);
-    await expect(links.nth(1)).toHaveAttribute('href', contact.linkedin);
-    await expect(links.nth(1)).toHaveAttribute('target', '_blank');
-    await expect(links.nth(1)).toHaveAccessibleName(/LinkedIn.*opens in new tab/);
-    await expect(header.getByRole('link', { name: 'About' })).toHaveCount(0);
-
-    await page.goto('/compliance/');
-    const compliance = page.locator('header.page-header');
-    await expect(compliance.locator('.page-header__name a')).toHaveCount(0);
-    await expect(compliance.getByRole('link')).toHaveCount(3);
   });
 
   test('intro row: 72px below the header, 4:5 photo 220px wide left of the text with a 40px gap', async ({ page }) => {

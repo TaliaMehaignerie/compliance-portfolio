@@ -111,7 +111,7 @@ test.describe('lifecycle diagram', () => {
 
     await page.mouse.move(0, 0);
     // Tab from the last header link lands on the first node, as a keyboard reader would.
-    await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
+    await page.locator('header.page-header').getByRole('link', { name: /^LinkedIn/ }).focus();
     await page.keyboard.press('Tab');
     const first = page.locator('nav.life a.node').first();
     // The summary card's "Pet the cat" button comes first in reading order when it is the cat in the tab order.

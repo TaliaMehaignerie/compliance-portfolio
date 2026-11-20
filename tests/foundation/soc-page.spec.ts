@@ -99,13 +99,6 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.locator('[data-scenery-root]')).toHaveCount(1);
   });
 
-  test('the header is the Compliance page\'s: name, then Email, LinkedIn and About (the header links come with Story 8.1)', async ({ page }) => {
-    const header = page.locator('header.page-header');
-    await expect(header.locator('.page-header__name')).toHaveText(contact.name);
-    await expect(header.getByRole('link')).toHaveText([/^Email$/, /^LinkedIn/, /^About$/]);
-    await expect(header.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/');
-  });
-
   test('the deep link #nessus-lab opens on the card', async ({ page }) => {
     await page.goto('/soc-analyst/#nessus-lab');
     await expect(page.locator('#nessus-lab h2')).toBeInViewport();

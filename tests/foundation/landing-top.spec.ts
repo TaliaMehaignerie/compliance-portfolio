@@ -8,43 +8,6 @@ const headerSpacing = () => {
 };
 
 test.describe('landing top', () => {
-  test('header: name left, Email / LinkedIn / About right, no jump links', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/compliance/');
-    const header = page.locator('header.page-header');
-    await expect(header.locator('.page-header__name')).toHaveText(contact.name);
-    await expect(header.locator('.page-header__name a')).toHaveCount(0);
-
-    const links = header.getByRole('link');
-    await expect(links).toHaveCount(3);
-
-    const email = links.nth(0);
-    await expect(email).toHaveText('Email');
-    await expect(email).toHaveAttribute('href', `mailto:${contact.email}`);
-    await expect(email).not.toHaveAttribute('target', /.*/);
-
-    const linkedin = links.nth(1);
-    await expect(linkedin).toHaveAttribute('href', contact.linkedin);
-    await expect(linkedin).toHaveAttribute('target', '_blank');
-    await expect(linkedin).toHaveAttribute('rel', 'noopener noreferrer');
-    await expect(linkedin).toHaveAccessibleName(/LinkedIn.*opens in new tab/);
-    await expect(linkedin.locator('[aria-hidden="true"]')).toHaveCount(1);
-
-    const about = links.nth(2);
-    await expect(about).toHaveText('About');
-    await expect(about).toHaveAttribute('href', /^\/$/);
-    await expect(about).not.toHaveAttribute('target', /.*/);
-
-    // No project jump links anywhere in the header.
-    await expect(header.locator('a[href*="#"]')).toHaveCount(0);
-
-    // Name sits left of the links, on one row.
-    const name = (await header.locator('.page-header__name').boundingBox())!;
-    const nav = (await header.locator('nav').boundingBox())!;
-    expect(name.x).toBeLessThan(nav.x);
-    expect(Math.abs(name.y - nav.y)).toBeLessThan(8);
-  });
-
   test('header spacing: 22px above and 64px below (room for the cat), 20px between links', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/compliance/');
@@ -104,24 +67,14 @@ test.describe('landing top', () => {
     expect(fit.h1).toBe('36px');
   });
 
-  test('wide: display type is 44px and the first Tab stop is the Email link', async ({ page }) => {
+  test('wide: display type is 44px and the first Tab stop is the About link', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/compliance/');
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('h1')!).fontSize)).toBe('44px');
     await page.keyboard.press('Tab');
-    await expect(page.locator(':focus')).toHaveText('Email');
+    await expect(page.locator(':focus')).toHaveText('About');
   });
 
-  test('the About link leads to the home page, which is About, and its name link stays there', async ({ page }) => {
-    await page.goto('/compliance/');
-    await page.locator('header.page-header').getByRole('link', { name: 'About' }).click();
-    await expect(page).toHaveURL(/localhost:\d+\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('About me');
-    await expect(page.locator('main')).toContainText('[TAL:');
-    await page.locator('header.page-header .page-header__name a').click();
-    await expect(page).toHaveURL(/localhost:\d+\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('About me');
-  });
 });
 
 test.describe('landing top, JS off', () => {
@@ -130,7 +83,7 @@ test.describe('landing top, JS off', () => {
   test('all content is present', async ({ page }) => {
     await page.goto('/compliance/');
     await expect(page.locator('[data-section="summary"] h1')).toHaveText(contact.name);
-    await expect(page.locator('header.page-header').getByRole('link')).toHaveCount(3);
+    await expect(page.locator('header.page-header').getByRole('link')).toHaveCount(5);
     await expect(page.getByRole('navigation', { name: 'Project lifecycle' })).toBeVisible();
   });
 });

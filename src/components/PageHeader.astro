@@ -1,24 +1,40 @@
 ---
-// The default header (Compliance): name, then Email, LinkedIn and About. The `about` variant is for
-// the About page: the name links home and About is left out, since the reader is already there.
+// The page header on every page: a plain row, not a card. Page links on the left (About, Compliance, SOC
+// Analyst, the current one marked with aria-current="page" and an underline, so colour is not the only
+// signal) and Email and LinkedIn on the right. The name is not here: each track page's summary card has it.
+// The source order is the reading order and the tab order.
 import { contact } from '../config/contact.ts';
 import { url } from '../config/url.ts';
 import ExternalLink from './ExternalLink.astro';
 
+type Page = 'about' | 'compliance' | 'soc';
+
 interface Props {
-  variant?: 'default' | 'about';
+  current: Page;
 }
 
-const { variant = 'default' } = Astro.props;
-const onAbout = variant === 'about';
+const { current } = Astro.props;
+
+const pages: { id: Page; label: string; path: string }[] = [
+  { id: 'about', label: 'About', path: '/' },
+  { id: 'compliance', label: 'Compliance', path: '/compliance/' },
+  { id: 'soc', label: 'SOC Analyst', path: '/soc-analyst/' },
+];
 ---
 
-<header class:list={['page-header', { 'page-header--about': onAbout }]}>
-  <span class="page-header__name">{onAbout ? <a href={url('/')}>{contact.name}</a> : contact.name}</span>
-  <nav class="page-header__links" aria-label="Page">
+<header class:list={['page-header', { 'page-header--about': current === 'about' }]}>
+  <nav class="page-header__pages" aria-label="Pages">
+    {
+      pages.map((page) => (
+        <a href={url(page.path)} aria-current={page.id === current ? 'page' : undefined}>
+          {page.label}
+        </a>
+      ))
+    }
+  </nav>
+  <nav class="page-header__links" aria-label="Email and LinkedIn">
     <a href={`mailto:${contact.email}`}>Email</a>
     <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
-    {!onAbout && <a href={url('/')}>About</a>}
   </nav>
 </header>
 
@@ -28,31 +44,37 @@ const onAbout = variant === 'about';
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
-    gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
     padding: 22px 0 0;
     /* Tall enough for the cat that sits on the card below to clear the links (56px cat, 44px on phones). */
     margin: 0 0 var(--space-8);
   }
 
-  .page-header__name {
-    color: var(--color-text-primary);
-    font-weight: 600;
-  }
-
-  .page-header__name a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .page-header__name a:hover {
-    text-decoration: underline;
-  }
-
-  .page-header__links {
+  .page-header nav {
     display: flex;
     flex-wrap: wrap;
     gap: 0 20px;
     font-weight: 500;
+  }
+
+  /* Every link is at least a 24px target; the links in a row sit on one baseline. */
+  .page-header a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    text-decoration: none;
+  }
+
+  .page-header a:hover {
+    text-decoration: underline;
+  }
+
+  /* The current page: an underline (a thicker one than the hover's) and a heavier weight, so it reads without colour. */
+  .page-header a[aria-current='page'] {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
   }
 
   /* About's intro row follows the header, so the header leaves the room for it. */
@@ -62,6 +84,10 @@ const onAbout = variant === 'about';
 
   @media (max-width: 560px) {
     .page-header {
+      /* The pages on one row and Email and LinkedIn under them, so six links never squeeze or overflow at 390px. */
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
       padding-top: var(--space-4);
       margin-bottom: calc(var(--space-7) + var(--space-1));
     }
@@ -70,7 +96,7 @@ const onAbout = variant === 'about';
       margin-bottom: 64px;
     }
 
-    .page-header__links {
+    .page-header nav {
       gap: 0 var(--space-4);
     }
   }

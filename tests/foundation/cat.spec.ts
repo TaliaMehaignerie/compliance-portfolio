@@ -549,7 +549,7 @@ test.describe('pet buttons', () => {
   test('Tab reaches that cat\'s button with the ring 2px at 4px, and only one cat is ever in the tab order', async ({ page }) => {
     await page.setViewportSize(wide);
     await page.goto('/compliance/');
-    await page.locator('header.page-header').getByRole('link', { name: 'About' }).focus();
+    await page.locator('header.page-header').getByRole('link', { name: /^LinkedIn/ }).focus();
     const ring = await page.evaluate(() => {
       const probe = document.createElement('div');
       probe.style.color = 'var(--color-focus-ring)';
