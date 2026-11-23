@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { scrollSettled } from './scroll.ts';
 import { contact } from '../../src/config/contact.ts';
 import { sortByStage } from '../../src/config/projects-order.ts';
 import type { Project } from '../../src/config/projects-schema.ts';
@@ -99,7 +100,10 @@ for (const route of ['/compliance/', '/', '/soc-analyst/']) {
 test('a project jump link moves to its section from the footer', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/compliance/');
-  await page.locator('footer#contact').getByRole('link', { name: /^Manage:/ }).click();
+  const link = page.locator('footer#contact').getByRole('link', { name: /^Manage:/ });
+  await link.scrollIntoViewIfNeeded();
+  await scrollSettled(page);
+  await link.click();
   await expect(page).toHaveURL(/\/compliance\/#nist-browser$/);
   await expect(page.locator('#nist-browser h2')).toBeInViewport();
 });

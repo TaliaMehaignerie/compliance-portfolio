@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
+import { scrollSettled } from './scroll.ts';
 import { isComplianceProject, type ComplianceProject, type Project } from '../../src/config/projects-schema.ts';
 
 // The Compliance page's projects. The SOC page's are in soc-page.spec.ts.
@@ -160,7 +161,10 @@ test.describe('lifecycle diagram', () => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/compliance/');
     await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'smooth');
-    await page.locator('nav.life a.node').nth(2).click();
+    const node = page.locator('nav.life a.node').nth(2);
+    await node.scrollIntoViewIfNeeded();
+    await scrollSettled(page);
+    await node.click();
     await expect(page).toHaveURL(/#azure$/);
     await expect(page.locator('#azure h2')).toBeInViewport();
 
@@ -174,8 +178,10 @@ test.describe('lifecycle diagram', () => {
     await page.goto('/compliance/');
     const first = page.locator('nav.life a.node').first();
     await first.focus();
+    await scrollSettled(page);
     await page.keyboard.press('Tab');
     await expect(page.locator('nav.life a.node').nth(1)).toBeFocused();
+    await scrollSettled(page);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#nist-browser$/);
     await expect(page.locator('#nist-browser h2')).toBeInViewport();
