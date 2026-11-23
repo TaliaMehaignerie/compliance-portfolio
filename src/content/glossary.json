@@ -33,5 +33,15 @@
     "id": "drp",
     "term": "DRP",
     "definition": "Disaster recovery plan: the documented steps for restoring systems and data after an outage or loss, so the organization can get back to normal."
+  },
+  {
+    "id": "vpr",
+    "term": "VPR",
+    "definition": "Vulnerability Priority Rating: Tenable's 0 to 10 score of how urgently a vulnerability needs fixing, based on current threat activity as well as its severity."
+  },
+  {
+    "id": "epss",
+    "term": "EPSS",
+    "definition": "Exploit Prediction Scoring System: the estimated probability, from 0 to 1, that a vulnerability will be exploited in the next 30 days."
   }
 ]

@@ -65,9 +65,78 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(section.locator('.project__stage')).toHaveCount(0);
   });
 
-  test('its description, decision, stack line and AI note are [TAL: …] placeholders', async ({ page }) => {
+  test('the scan results table: three scans by severity, with row and column headers', async ({ page }) => {
+    const table = page.locator('#nessus-lab .results__table');
+    await expect(table.locator('caption')).toHaveText(/Nessus Essentials, Basic Network Scan/);
+    await expect(table.locator('thead th')).toHaveText(['Scan', 'Critical', 'High', 'Medium', 'Low', 'Info', 'Total']);
+    await expect(table.locator('thead th').first()).toHaveAttribute('scope', 'col');
+    await expect(table.locator('tbody th[scope="row"]')).toHaveText(['Non-credentialed', 'Credentialed', 'Verification rescan']);
+    const cells = await table.locator('tbody tr').evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent!.trim())));
+    expect(cells).toEqual([
+      ['10', '6', '25', '8', '140', '189'],
+      ['28', '94', '140', '17', '233', '512'],
+      ['25', '94', '140', '16', '182', '457'],
+    ]);
+    // It is a table to assistive technology at every width, even where the rows are restyled as blocks.
+    await expect(page.getByRole('table')).toHaveCount(1);
+    await expect(page.getByRole('rowheader')).toHaveText(['Non-credentialed', 'Credentialed', 'Verification rescan']);
+  });
+
+  for (const width of [390, 640]) {
+    test(`the scan results fit the card at ${width}px: each scan a block, every count labelled, nothing scrolled out of sight`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const fit = await page.locator('#nessus-lab .results').evaluate((box) => {
+        const card = box.closest('.project__card')!.getBoundingClientRect();
+        const cells = [...box.querySelectorAll('td')];
+        return {
+          overflow: box.scrollWidth - box.clientWidth,
+          inside: cells.every((td) => {
+            const r = td.getBoundingClientRect();
+            return r.left >= card.left && r.right <= card.right;
+          }),
+          labels: cells.slice(0, 6).map((td) => getComputedStyle(td, '::before').content.replace(/"/g, '')),
+          columnHeadersShown: box.querySelector('thead')!.getBoundingClientRect().height > 1,
+        };
+      });
+      expect(fit.overflow).toBeLessThanOrEqual(0);
+      expect(fit.inside).toBe(true);
+      expect(fit.labels).toEqual(['Critical', 'High', 'Medium', 'Low', 'Info', 'Total']);
+      expect(fit.columnHeadersShown).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('What I fixed first: the ranking, three fixes each with why, what was done and how it was verified, then Samba', async ({ page }) => {
+    const fixes = page.locator('#nessus-lab .fixes');
+    await expect(fixes.getByRole('heading', { level: 3 })).toHaveText('What I fixed first');
+    await expect(fixes.locator('.fixes__intro')).toContainText('I ranked 32 findings');
+    await expect(fixes.locator('.fix__finding')).toHaveText([
+      'Bind shell backdoorNessus plugin 51988',
+      'VNC default passwordNessus plugin 61708',
+      'Ghostcat (Tomcat AJP)Nessus plugin 134862',
+    ]);
+    for (const fix of await fixes.locator('.fix').all()) {
+      await expect(fix.locator('dt')).toHaveText(['Why it ranked high', 'What I did', 'Verified']);
+    }
+    await expect(fixes.locator('.fix').nth(2).locator('dd').first()).toContainText('EPSS score of 0.99');
+    await expect(fixes.locator('.fixes__note')).toContainText('risk-accepted');
+    // VPR and EPSS are toggletips at their first use in the section, and plain text after that.
+    await expect(page.locator('#nessus-lab .term__btn')).toHaveText(['VPR', 'EPSS']);
+    // The order on the card: description, results, fixes, then the decision.
+    const order = await page.locator('#nessus-lab').evaluate((el) =>
+      ['.project__description', '.results', '.fixes', '.project__decision', '.project__stack'].map((s) => el.querySelector(s)!.getBoundingClientRect().top),
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  test('the decision is written: disable rather than patch on end-of-life software', async ({ page }) => {
+    await expect(page.locator('#nessus-lab .project__decision')).toContainText('I disabled the vulnerable service instead of patching it');
+    await expect(page.locator('#nessus-lab .project__decision')).not.toContainText('TAL:');
+  });
+
+  test('its description, stack line and AI note are still [TAL: …] placeholders', async ({ page }) => {
     const section = page.locator('#nessus-lab');
-    for (const part of ['.project__description', '.project__decision', '.project__stack']) {
+    for (const part of ['.project__description', '.project__stack']) {
       await expect(section.locator(part)).toContainText('[TAL:');
     }
     await expect(section.locator('.project__description')).toHaveText(nessus.description, { useInnerText: true });

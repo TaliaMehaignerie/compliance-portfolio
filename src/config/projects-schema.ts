@@ -32,6 +32,18 @@ const evidence = z.strictObject({
 // What AI was used for, what it got wrong, and what Tal corrected and why (FR12).
 const aiNote = z.strictObject({ usedFor: text, gotWrong: text, corrected: text });
 
+// Scan results: one row per scan, counts by severity. Total must be the sum, so a typo cannot ship.
+const count = z.number().int().min(0);
+const scanRow = z
+  .strictObject({ scan: text, critical: count, high: count, medium: count, low: count, info: count, total: count })
+  .refine((r) => r.total === r.critical + r.high + r.medium + r.low + r.info, { path: ['total'], message: 'total must be the sum of the severities' });
+const results = z.strictObject({ caption: text, rows: z.array(scanRow).min(1) });
+
+// What was fixed first and why: how the findings were ranked, then each fix with its reason, what was done and how
+// it was confirmed, and an optional note (for example, what was risk-accepted).
+const fix = z.strictObject({ finding: text, plugin: z.number().int().positive().optional(), why: text, did: text, verified: text });
+const remediation = z.strictObject({ intro: text, fixes: z.array(fix).min(1), note: text.optional() });
+
 // The one decision worth pointing to, and why it was made (FR6).
 const decision = z.strictObject({ point: text, why: text });
 
@@ -44,6 +56,9 @@ const live = z.strictObject({
   evidence: z.array(evidence).min(1, 'a live project needs at least one evidence link'),
   aiNote,
   mockups: z.array(text).optional(),
+  // Evidence a lab can show on the card itself (the SOC track's Nessus lab). Live only: they report finished work.
+  results: results.optional(),
+  remediation: remediation.optional(),
 });
 
 // Strict: `aiNote`, `mockups`, `description`, `evidence`, `decision` and `stack` are rejected as unknown keys.

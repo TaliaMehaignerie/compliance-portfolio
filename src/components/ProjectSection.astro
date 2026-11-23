@@ -1,6 +1,6 @@
 ---
-// One project on the Compliance page. The head row is shared; the body switches on status. The Live card
-// reads everything from projects.json. An optional slot holds the bridge sentence.
+// One project on a track page. The head row is shared; the body switches on status. The Live card reads everything
+// from projects.json, including a lab's optional scan results and remediation. An optional slot holds the bridge sentence.
 import type { Project, Stage } from '../config/projects-schema.ts';
 import StatusBadge from './StatusBadge.astro';
 import ScopeCard from './ScopeCard.astro';
@@ -37,6 +37,20 @@ const evidenceUrl = (kind: 'live-tool' | 'repo') =>
 // Split in reading order, so the first marker in the card is the one that becomes a toggletip.
 const live = project.status === 'live' ? project : undefined;
 const description = live && terms(live.description);
+const results = live?.results;
+const remediation = live?.remediation && {
+  intro: terms(live.remediation.intro),
+  fixes: live.remediation.fixes.map((f) => ({ ...f, why: terms(f.why), did: terms(f.did), verified: terms(f.verified) })),
+  note: live.remediation.note ? terms(live.remediation.note) : undefined,
+};
+const severities = [
+  { key: 'critical', label: 'Critical' },
+  { key: 'high', label: 'High' },
+  { key: 'medium', label: 'Medium' },
+  { key: 'low', label: 'Low' },
+  { key: 'info', label: 'Info' },
+  { key: 'total', label: 'Total' },
+] as const;
 const decisionPoint = live && terms(live.decision.point);
 const decisionWhy = live && terms(live.decision.why);
 const stack = live && terms(live.stack);
@@ -60,6 +74,73 @@ const aiNoteId = `${project.id}-ai-note`;
         <p class="project__description">
           {description!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
+        {
+          results && (
+            <div class="results">
+              {/* The roles keep it a table for screen readers when narrow screens restyle the rows as blocks. */}
+              <table class="results__table" role="table">
+                <caption>{results.caption}</caption>
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">Scan</th>
+                    {severities.map(({ label }) => (
+                      <th scope="col" role="columnheader">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  {results.rows.map((row) => (
+                    <tr role="row">
+                      <th scope="row" role="rowheader">
+                        {row.scan}
+                      </th>
+                      {severities.map(({ key, label }) => (
+                        <td role="cell" data-label={label}>
+                          {row[key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+        {
+          remediation && (
+            <div class="fixes">
+              <h3 class="fixes__title">What I fixed first</h3>
+              <p class="fixes__intro">
+                {remediation.intro.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+              </p>
+              <ol class="fixes__list">
+                {remediation.fixes.map((f) => (
+                  <li class="fix">
+                    <h4 class="fix__finding">
+                      {f.finding}
+                      {f.plugin && <span class="fix__plugin">Nessus plugin {f.plugin}</span>}
+                    </h4>
+                    <dl class="fix__details">
+                      <dt>Why it ranked high</dt>
+                      <dd>{f.why.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</dd>
+                      <dt>What I did</dt>
+                      <dd>{f.did.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</dd>
+                      <dt>Verified</dt>
+                      <dd>{f.verified.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</dd>
+                    </dl>
+                  </li>
+                ))}
+              </ol>
+              {remediation.note && (
+                <p class="fixes__note">
+                  {remediation.note.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+                </p>
+              )}
+            </div>
+          )
+        }
         <p class="project__decision">
           {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}{' '}
           {decisionWhy!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
@@ -155,6 +236,171 @@ const aiNoteId = `${project.id}-ai-note`;
     line-height: var(--type-meta-line-height);
   }
 
+  /* Scan results: a compact table of counts. When its own box is too narrow for seven columns, each scan becomes a block
+     (the container query below), so it never needs a sideways scroll. It goes by the box's width, not the window's,
+     because the card's width is what decides whether the columns fit. */
+  .results {
+    margin: var(--space-5) 0 0;
+    container-type: inline-size;
+  }
+
+  .results__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .results__table caption {
+    margin-bottom: var(--space-2);
+    color: var(--color-text-muted);
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+    line-height: var(--type-meta-line-height);
+    text-align: left;
+  }
+
+  .results__table th,
+  .results__table td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--color-card-edge);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .results__table th[scope='row'],
+  .results__table thead th:first-child {
+    padding-left: 0;
+    text-align: left;
+  }
+
+  .results__table thead th {
+    color: var(--color-text-muted);
+    font-weight: 600;
+  }
+
+  .results__table tbody th {
+    font-weight: 600;
+  }
+
+  /* Too narrow for seven columns: each scan is its name, then its six counts in a 3 x 2 grid, each with its label. The
+     column headers stay in the markup for screen readers but are hidden, since each count now carries its own. */
+  @container (max-width: 600px) {
+    .results__table,
+    .results__table caption,
+    .results__table tbody,
+    .results__table tr,
+    .results__table th,
+    .results__table td {
+      display: block;
+    }
+
+    .results__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      /* It paints nothing, but verify's contrast sampler would read it where it sits; zero size keeps it in the
+         accessibility tree and out of that measurement (the same as the buttons' hidden text). */
+      font-size: 0;
+    }
+
+    .results__table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-1) var(--space-4);
+      padding: var(--space-3) 0;
+      border-bottom: 1px solid var(--color-card-edge);
+    }
+
+    .results__table tbody th {
+      grid-column: 1 / -1;
+      padding: 0 0 var(--space-1);
+      border: 0;
+    }
+
+    .results__table td {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: 0;
+      border: 0;
+    }
+
+    .results__table td::before {
+      content: attr(data-label);
+      color: var(--color-text-muted);
+    }
+  }
+
+  /* What I fixed first: the ranking, then one block per fix. */
+  .fixes {
+    max-width: 44em;
+    margin: var(--space-6) 0 0;
+  }
+
+  .fixes__title {
+    margin: 0 0 var(--space-2);
+    font-family: var(--type-heading-sm-family);
+    font-size: var(--type-heading-sm-size);
+    font-weight: var(--type-heading-sm-weight);
+    line-height: var(--type-heading-sm-line-height);
+  }
+
+  .fixes__intro,
+  .fixes__note {
+    margin: 0;
+  }
+
+  .fixes__list {
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fix + .fix {
+    margin-top: var(--space-5);
+  }
+
+  .fix__finding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+    margin: 0 0 var(--space-2);
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  .fix__plugin {
+    color: var(--color-text-muted);
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+  }
+
+  .fix__details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: 0;
+  }
+
+  .fix__details dt {
+    color: var(--color-text-muted);
+  }
+
+  .fix__details dd {
+    margin: 0;
+  }
+
+  .fixes__note {
+    margin-top: var(--space-5);
+    color: var(--color-text-muted);
+  }
+
   .project__buttons {
     display: flex;
     flex-wrap: wrap;
@@ -183,6 +429,16 @@ const aiNoteId = `${project.id}-ai-note`;
 
     .project__card {
       padding: var(--card-pad-mobile);
+    }
+
+    /* Each label above its text on a phone. */
+    .fix__details {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .fix__details dd + dt {
+      margin-top: var(--space-2);
     }
   }
 </style>

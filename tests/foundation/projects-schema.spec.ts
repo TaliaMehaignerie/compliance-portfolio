@@ -33,7 +33,7 @@ test('the seed holds gap-analysis, nist-browser, azure and nessus-lab in that or
   expect(seed.every((p) => p.anchor === p.id)).toBe(true);
 });
 
-test('the Nessus lab is a live card with a public repo, and everything Tal has not written is a placeholder', () => {
+test('the Nessus lab is a live card with a public repo; its decision is written and the rest of Tal\'s copy is still a placeholder', () => {
   const nessus = byId('nessus-lab');
   expect(nessus.status).toBe('live');
   expect((nessus.evidence as { kind: string; url: string }[]).map((e) => [e.kind, e.url])).toEqual([
@@ -42,9 +42,57 @@ test('the Nessus lab is a live card with a public repo, and everything Tal has n
   const placeholder = /^\[TAL: [^\]]+\]$/;
   const decision = nessus.decision as { point: string; why: string };
   const aiNote = nessus.aiNote as { usedFor: string; gotWrong: string; corrected: string };
-  for (const text of [nessus.description, decision.point, decision.why, nessus.stack, aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) {
+  for (const text of [nessus.description, nessus.stack, aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) {
     expect(text).toMatch(placeholder);
   }
+  for (const text of [decision.point, decision.why]) expect(text).not.toContain('TAL:');
+});
+
+test('the Nessus lab shows its three scans, each total the sum of its severities, and its three fixes', () => {
+  const nessus = byId('nessus-lab');
+  const rows = (nessus.results as { rows: Record<string, number | string>[] }).rows;
+  expect(rows.map((r) => [r.scan, r.critical, r.high, r.medium, r.low, r.info, r.total])).toEqual([
+    ['Non-credentialed', 10, 6, 25, 8, 140, 189],
+    ['Credentialed', 28, 94, 140, 17, 233, 512],
+    ['Verification rescan', 25, 94, 140, 16, 182, 457],
+  ]);
+  const fixes = (nessus.remediation as { fixes: { finding: string; plugin: number }[] }).fixes;
+  expect(fixes.map((f) => [f.finding, f.plugin])).toEqual([
+    ['Bind shell backdoor', 51988],
+    ['VNC default password', 61708],
+    ['Ghostcat (Tomcat AJP)', 134862],
+  ]);
+});
+
+test.describe('scan results and remediation', () => {
+  const nessus = () => byId('nessus-lab');
+  const results = () => nessus().results as { caption: string; rows: Record<string, number | string>[] };
+
+  test('a total that is not the sum of its severities is rejected', () => {
+    const rows = results().rows.map((r, i) => (i === 0 ? { ...r, total: 169 } : r));
+    expect(issues({ ...nessus(), results: { ...results(), rows } })).toContain('results.rows.0.total');
+  });
+
+  test('a negative or fractional count is rejected', () => {
+    const rows = results().rows.map((r, i) => (i === 1 ? { ...r, low: -1 } : i === 2 ? { ...r, info: 1.5 } : r));
+    const found = issues({ ...nessus(), results: { ...results(), rows } });
+    expect(found).toContain('results.rows.1.low');
+    expect(found).toContain('results.rows.2.info');
+  });
+
+  test('a fix without its reason, action or verification is rejected', () => {
+    const remediation = nessus().remediation as { fixes: Record<string, unknown>[] };
+    for (const key of ['why', 'did', 'verified']) {
+      const fixes = remediation.fixes.map((f, i) => (i === 0 ? without(f, key) : f));
+      expect(issues({ ...nessus(), remediation: { ...remediation, fixes } })).toContain(`remediation.fixes.0.${key}`);
+    }
+  });
+
+  test('both are optional on a live project and rejected on an in-progress one, which has nothing finished to report', () => {
+    expect(issues(without(without(nessus(), 'results'), 'remediation'))).toEqual([]);
+    expect(issues({ ...inProgress, results: results() })).toContain('(unknown key: results)');
+    expect(issues({ ...inProgress, remediation: nessus().remediation })).toContain('(unknown key: remediation)');
+  });
 });
 
 test('NIST carries live-tool and repo evidence', () => {

@@ -65,9 +65,68 @@
     "title": "Nessus vulnerability management lab",
     "status": "live",
     "description": "[TAL: what the lab was and what it showed, in the first person: the scans, what I prioritized, the fixes and the rescan.]",
+    "results": {
+      "caption": "Nessus Essentials, Basic Network Scan, against Metasploitable 2 on an isolated host-only network.",
+      "rows": [
+        {
+          "scan": "Non-credentialed",
+          "critical": 10,
+          "high": 6,
+          "medium": 25,
+          "low": 8,
+          "info": 140,
+          "total": 189
+        },
+        {
+          "scan": "Credentialed",
+          "critical": 28,
+          "high": 94,
+          "medium": 140,
+          "low": 17,
+          "info": 233,
+          "total": 512
+        },
+        {
+          "scan": "Verification rescan",
+          "critical": 25,
+          "high": 94,
+          "medium": 140,
+          "low": 16,
+          "info": 182,
+          "total": 457
+        }
+      ]
+    },
+    "remediation": {
+      "intro": "I ranked 32 findings, every Critical from both scans plus the non-credentialed Highs, by four things in order: reachable over the network without credentials, exploitability, threat data ([[vpr]] and [[epss]]), and impact. I fixed the top three and confirmed each one with the rescan.",
+      "fixes": [
+        {
+          "finding": "Bind shell backdoor",
+          "plugin": 51988,
+          "why": "Reachable over the network without credentials, and a backdoor needs no exploit at all.",
+          "did": "Backed up /etc/inetd.conf, commented out its ingreslock entry and sent a SIGHUP to the listener.",
+          "verified": "Port 1524 closed, and the finding is gone from the rescan."
+        },
+        {
+          "finding": "VNC default password",
+          "plugin": 61708,
+          "why": "Reachable over the network without credentials, and a default password needs no exploit at all.",
+          "did": "Disabled VNC instead of changing the password: commented out the vncserver line in /etc/rc.local and stopped the server.",
+          "verified": "Port 5900 closed, and the finding is gone from the rescan."
+        },
+        {
+          "finding": "Ghostcat (Tomcat AJP)",
+          "plugin": 134862,
+          "why": "Reachable over the network with no authentication, an EPSS score of 0.99, and public exploits, including a Metasploit module.",
+          "did": "Disabled the AJP connector on port 8009 in Tomcat's server.xml and restarted Tomcat. Tomcat 5.5 is end-of-life, so there was no patch to apply.",
+          "verified": "The finding is gone from the rescan, and HTTP on port 8180 still works."
+        }
+      ],
+      "note": "Samba also ranked high, but its fix needs a software update and Ubuntu 8.04 is end-of-life, so I risk-accepted it, with network isolation as the compensating control."
+    },
     "decision": {
-      "point": "[TAL: the one decision worth pointing to in this lab.]",
-      "why": "[TAL: why I made it, and what I weighed against it.]"
+      "point": "On end-of-life software I disabled the vulnerable service instead of patching it.",
+      "why": "Ubuntu 8.04 and Tomcat 5.5 no longer get updates, so I closed the exposure by turning off VNC and Tomcat's AJP connector. For VNC a stronger password would not have helped anyway: VNC authentication uses only the first 8 characters and does not encrypt the session."
     },
     "stack": "[TAL: the tools and the lab setup, on one line.]",
     "evidence": [
