@@ -78,9 +78,6 @@
   --color-dawn-fallback-2: #211e2d;
   --color-dawn-fallback-3: #372331;
 
-  /* Easter-egg room */
-  --color-floor-band: #0c0f14;
-
   /* Cat */
   --color-cat-body: #0e0f13;
   --color-cat-grain: #262a33;
@@ -195,10 +192,9 @@
   --shadow-ledge-highlight: inset 0 10px 14px -10px rgba(198, 229, 251, 0.1);
   --gradient-contact-shadow: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
 
-  /* Stacking: scenery < content < cat < popover < egg overlay */
+  /* Stacking: scenery < content < cat < popover */
   --z-scenery: 0;
   --z-content: 10;
   --z-cat: 20;
   --z-popover: 30;
-  --z-egg: 40;
 }

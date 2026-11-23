@@ -4,7 +4,6 @@ import type { Flags } from '../../../src/config/flags.ts';
 const hooks: Record<keyof Flags, RegExp> = {
   scenery: /data-scenery-[\w-]*/g,
   cat: /data-cat-[\w-]*/g,
-  easterEgg: /data-egg[\w-]*/g,
 };
 
 // Markup that is not a data attribute but belongs to one flourish, such as the id of the cat's grain filter.

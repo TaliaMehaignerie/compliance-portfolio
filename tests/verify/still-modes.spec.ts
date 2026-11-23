@@ -1,7 +1,6 @@
 // Nothing animates where motion is not allowed. (This file used to hold the demo's sticky-stage check, which
 // went when the demo stopped holding the scroll in Story 7.1.)
 import { test, expect } from '@playwright/test';
-import { cat, easterEgg } from '../../src/config/flags.ts';
 import { listPages } from './lib/files.ts';
 import { pageUrl, targets } from './lib/targets.ts';
 
@@ -41,35 +40,3 @@ for (const { route } of listPages(targets.default.dir)) {
   }
 }
 
-// The egg's window on About, once it has settled: it cross-fades where motion is not allowed, and when the
-// fade is done nothing moves (the page's own animations are frozen while it is open, the window has none).
-for (const { name, viewport, options } of stillModes) {
-  test(`the egg's open window has no animation running under ${name}`, async ({ browser }) => {
-    test.skip(!easterEgg || !cat, 'the egg flag is off: there is no window');
-    const context = await browser.newContext({ viewport, ...options });
-    const page = await context.newPage();
-    await page.goto(pageUrl(targets.default, ''), { waitUntil: 'networkidle' });
-    for (let i = 0; i < 5; i++) await page.locator('[data-cat-button]').first().click({ force: true });
-    await page.locator('html[data-egg="open"]').waitFor({ timeout: 10_000 });
-    await page.locator('[data-egg-window][data-egg-shown]').waitFor({ timeout: 10_000 });
-    // Long enough for the cross-fade to finish.
-    await page.waitForTimeout(600);
-    const running = await page.evaluate(() =>
-      document.getAnimations().map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''}`.trim()),
-    );
-    expect([...new Set(running)], `animations running in the open window under ${name}`).toEqual([]);
-    // No scaling at any point: the scenery layer and the page are untouched.
-    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--view-transform'))).toBe('');
-    // Feed, water and play (Story 5.3) show their results as static changes: nothing animates after any of them.
-    // Phones animate nothing even under full motion, so this holds in all three still modes.
-    for (const label of ['Feed the cat', 'Give water', 'Play']) {
-      await page.getByRole('button', { name: label }).click();
-      await page.waitForTimeout(100);
-      const after = await page.evaluate(() =>
-        document.getAnimations().map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? ''}`.trim()),
-      );
-      expect([...new Set(after)], `animations running after "${label}" under ${name}`).toEqual([]);
-    }
-    await context.close();
-  });
-}

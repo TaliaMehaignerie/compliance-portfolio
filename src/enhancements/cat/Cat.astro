@@ -47,11 +47,6 @@ locals.catGrain = true;
     transition: transform 0.2s ease-out;
   }
 
-  /* A cat a holder has taken does not blink (its pupils are the holder's). */
-  [data-cat-root][data-cat-held] [data-cat-eyes] {
-    animation: none;
-  }
-
   /* The purr lines drift a little under full motion; reduced motion and phones draw them still. */
   [data-cat-alive] [data-cat-purr] {
     animation: cat-purr 0.45s ease-in-out infinite alternate;

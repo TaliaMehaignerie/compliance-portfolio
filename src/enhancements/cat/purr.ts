@@ -1,7 +1,6 @@
 // The purr: the purring pose for about two seconds, and the clip. cat.ts loads this on the first pet, so
 // nothing here (not even the audio) exists on a page nobody has petted. The sound plays only from a
-// deliberate activation of a button (or the controller's purr(), which the easter egg calls from its
-// own pet), never on load, scroll, hover or focus, and in every motion mode; the lines drift under full
+// deliberate activation of a button, never on load, scroll, hover or focus, and in every motion mode; the lines drift under full
 // motion by CSS and are simply drawn under reduced motion and on phones. Each cat goes back to the pose
 // it had, so a loafing or curled cat purrs and then settles again. One cat purrs at a time: petting
 // another ends the first one's purr (there is one clip).
@@ -39,9 +38,8 @@ export function pet(root: HTMLElement) {
   sound();
   let state = purring.get(root);
   if (!state) {
-    // Whatever it is doing when petted, except purring (a pose a holder set): that settles to sitting.
-    const now = root.getAttribute('data-cat-pose') as PoseName | null;
-    state = { restore: now && now !== 'purring' ? now : 'sitting', timer: 0 };
+    // Whatever it is doing when petted; a cat with no pose of its own settles to sitting.
+    state = { restore: (root.getAttribute('data-cat-pose') as PoseName | null) ?? 'sitting', timer: 0 };
     purring.set(root, state);
   }
   showPose(root, 'purring');
@@ -57,7 +55,7 @@ export function end(root: HTMLElement) {
   window.clearTimeout(state.timer);
   purring.delete(root);
   root.removeAttribute('data-cat-purring');
-  // The clip stops with the purr, whatever ended it (the time, another cat, the holder).
+  // The clip stops with the purr, whatever ended it (the time, or another cat).
   try {
     audio?.pause();
   } catch {
@@ -66,4 +64,3 @@ export function end(root: HTMLElement) {
   showPose(root, state.restore);
 }
 
-export const isPurring = (root: HTMLElement) => purring.has(root);

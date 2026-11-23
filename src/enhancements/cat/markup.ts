@@ -1,5 +1,4 @@
-// One cat's HTML, built here for both its users: Cat.astro (the server-rendered cat on every card) and
-// cat.ts (the extra cat the controller renders on request), so the two cannot drift apart. It is plain
+// One cat's HTML, built here and rendered by Cat.astro (the server-rendered cat on every card). It is plain
 // markup with no script, so JS off, reduced motion and phones all get the same still cat. The artwork is
 // aria-hidden; the root is not, because with JS on cat.ts adds the one "Pet the cat" button to it.
 // Every hook is a `data-cat-*` attribute, so a build with the flag off can be checked for any trace of

@@ -6,16 +6,16 @@ import { flagFileProblems } from './lib/flag-files.ts';
 import { findResidue } from './lib/residue.ts';
 import { targets } from './lib/targets.ts';
 
-const declared = { scenery: exported.scenery, cat: exported.cat, easterEgg: exported.easterEgg };
-const off = { scenery: false, cat: false, easterEgg: false };
+const declared = { scenery: exported.scenery, cat: exported.cat };
+const off = { scenery: false, cat: false };
 
 // A build's files by path below its folder, so the name of a parent folder never counts.
 const filesIn = (dir: string) => walk(dir).map((file) => toPosix(relative(dir, file)));
 
-test('flags.ts exports the three booleans', () => {
+test('flags.ts exports the two booleans, and nothing for a removed flourish', () => {
   expect(typeof exported.scenery).toBe('boolean');
   expect(typeof exported.cat).toBe('boolean');
-  expect(typeof exported.easterEgg).toBe('boolean');
+  expect(Object.keys(exported).sort()).toEqual(['cat', 'resolveFlags', 'scenery']);
 });
 
 test('the default build has no hook attributes for any flag that is off', () => {
@@ -56,9 +56,17 @@ test('the default build carries the cat bundle only when the flag is on, and the
   expect(chunk(targets.default.dir, motionChunk)).toEqual([]);
   expect(chunk(targets.flagsOff.dir, catScript)).toEqual([]);
   expect(chunk(targets.flagsOff.dir, motionChunk)).toEqual([]);
-  // The purr module, its clip and the controller (its own chunk, shared with the easter egg's script).
-  for (const pattern of [/(^|\/)purr\.[^/]*\.js$/, /(^|\/)purr\.[^/]*\.mp3$/, /(^|\/)cat-controller\.[^/]*\.js$/]) {
+  // The purr module and its clip. There is no separate controller chunk any more.
+  for (const pattern of [/(^|\/)purr\.[^/]*\.js$/, /(^|\/)purr\.[^/]*\.mp3$/]) {
     expect(chunk(targets.default.dir, pattern).length > 0, String(pattern)).toBe(exported.cat);
     expect(chunk(targets.flagsOff.dir, pattern), String(pattern)).toEqual([]);
+  }
+  expect(chunk(targets.default.dir, /(^|\/)cat-controller\./)).toEqual([]);
+});
+
+test('no build carries anything of the easter egg', () => {
+  for (const dir of [targets.default.dir, targets.flagsOff.dir]) {
+    expect(filesIn(dir).filter((file) => /egg/i.test(file)), dir).toEqual([]);
+    for (const { path, text } of readTextFiles(dir)) expect(/data-egg|pf:egg|--egg-|--z-egg|flourish:egg/.test(text), path).toBe(false);
   }
 });

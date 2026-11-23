@@ -34,6 +34,27 @@ async function boxes(page: Page) {
   );
 }
 
+test.describe('about page: petting the cats', () => {
+  // The easter egg (a hint after two pets, a window with Feed, Water and Play after five) was removed in Story 8.7.
+  test('any number of pets only makes the cat purr: no hint, no window, no scroll lock, no zoomed scenery', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const button = page.locator('[data-cat-button]:not([tabindex="-1"])');
+    for (let pets = 1; pets <= 7; pets++) {
+      await button.click({ force: true });
+    }
+    await expect(page.locator('[data-cat-purring]')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await expect(page.locator('html')).not.toHaveAttribute('data-egg', /.*/);
+    await expect(page.locator('[data-egg-outline], [data-egg-window], [data-egg-object], [data-egg-root]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Feed the cat|Give water|Play|Close window/ })).toHaveCount(0);
+    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden');
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--view-transform'))).toBe('');
+    // The purr ends by itself and the cat goes back to its pose.
+    await expect(page.locator('[data-cat-purring]')).toHaveCount(0, { timeout: 5000 });
+  });
+});
+
 test.describe('about page: wide', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });

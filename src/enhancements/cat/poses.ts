@@ -5,10 +5,10 @@
 // Colours are tokens only (`var(--color-cat-*)`, `--color-purr-lines`, and `--color-text-muted` for the
 // sleep marks, drawn as strokes rather than text so no cat adds a letter to the page, and the stalking cat's mouse); there are no hex values, rims or glows. Grain comes from the `cat-grain` filter that
 // Cat.astro defines once. The contact shadow is a separate element in the page, so a pose leaves it out
-// and `shadows` says how big it should be. Props belong to other stories (the bowls, Epic 5).
+// and `shadows` says how big it should be.
 export const viewBox = '0 0 120 100';
 
-export const poseNames = ['loaf', 'sitting', 'lookup', 'stalk', 'back', 'paw', 'pounce', 'curled', 'purring', 'sits-up'] as const;
+export const poseNames = ['loaf', 'sitting', 'lookup', 'stalk', 'back', 'paw', 'curled', 'purring'] as const;
 export type PoseName = (typeof poseNames)[number];
 
 export const poses: Record<PoseName, string> = {
@@ -217,40 +217,6 @@ export const poses: Record<PoseName, string> = {
       <path d="M31.8 69.7 Q37.7 65.3 43.6 69.7 L43.6 62.3 L31.8 62.3 Z" fill="var(--color-cat-body)"/>
       </g>
     `,
-  pounce: `
-      <g fill="var(--color-cat-body)" stroke="var(--color-cat-body)" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" filter="url(#cat-grain)">
-      <circle cx="92" cy="67" r="5"/><circle cx="92.41" cy="66.51" r="5.07"/><circle cx="92.8" cy="66.02" r="5.15"/><circle cx="93.18" cy="65.53" r="5.22"/><circle cx="93.54" cy="65.05" r="5.29"/><circle cx="93.88" cy="64.56" r="5.37"/><circle cx="94.21" cy="64.07" r="5.44"/><circle cx="94.52" cy="63.58" r="5.51"/>
-      <circle cx="94.81" cy="63.09" r="5.58"/><circle cx="95.1" cy="62.61" r="5.66"/><circle cx="95.36" cy="62.12" r="5.73"/><circle cx="95.62" cy="61.63" r="5.8"/><circle cx="95.86" cy="61.14" r="5.88"/><circle cx="96.09" cy="60.66" r="5.95"/><circle cx="96.3" cy="60.17" r="6.02"/><circle cx="96.5" cy="59.69" r="6.1"/>
-      <circle cx="96.7" cy="59.2" r="6.17"/><circle cx="96.88" cy="58.71" r="6.24"/><circle cx="97.05" cy="58.23" r="6.32"/><circle cx="97.21" cy="57.74" r="6.39"/><circle cx="97.36" cy="57.26" r="6.46"/><circle cx="97.5" cy="56.77" r="6.53"/><circle cx="97.63" cy="56.29" r="6.61"/><circle cx="97.75" cy="55.81" r="6.68"/>
-      <circle cx="97.86" cy="55.32" r="6.75"/><circle cx="97.97" cy="54.84" r="6.83"/><circle cx="98.07" cy="54.36" r="6.9"/><circle cx="98.16" cy="53.88" r="6.97"/><circle cx="98.24" cy="53.39" r="7.05"/><circle cx="98.32" cy="52.91" r="7.12"/><circle cx="98.39" cy="52.43" r="7.19"/><circle cx="98.46" cy="51.95" r="7.27"/>
-      <circle cx="98.52" cy="51.48" r="7.34"/><circle cx="98.58" cy="51" r="7.41"/><circle cx="98.64" cy="50.52" r="7.49"/><circle cx="98.69" cy="50.04" r="7.56"/><circle cx="98.73" cy="49.57" r="7.63"/><circle cx="98.78" cy="49.09" r="7.7"/><circle cx="98.82" cy="48.61" r="7.78"/><circle cx="98.86" cy="48.14" r="7.85"/>
-      <circle cx="98.89" cy="47.67" r="7.92"/><circle cx="98.93" cy="47.19" r="8"/><circle cx="98.97" cy="46.72" r="8.07"/><circle cx="99" cy="46.25" r="8.14"/><circle cx="99.03" cy="45.78" r="8.22"/><circle cx="99.07" cy="45.31" r="8.29"/><circle cx="99.11" cy="44.84" r="8.36"/><circle cx="99.14" cy="44.37" r="8.44"/>
-      <circle cx="99.18" cy="43.91" r="8.51"/><circle cx="99.22" cy="43.44" r="8.58"/><circle cx="99.27" cy="42.97" r="8.65"/><circle cx="99.31" cy="42.51" r="8.73"/><circle cx="99.36" cy="42.05" r="8.8"/><circle cx="99.42" cy="41.58" r="8.87"/><circle cx="99.48" cy="41.12" r="8.95"/><circle cx="99.54" cy="40.66" r="9.02"/>
-      <circle cx="99.61" cy="40.2" r="9.09"/><circle cx="99.68" cy="39.75" r="9.17"/><circle cx="99.76" cy="39.29" r="9.24"/><circle cx="99.84" cy="38.83" r="9.31"/><circle cx="99.93" cy="38.38" r="9.39"/><circle cx="100.03" cy="37.92" r="9.4"/><circle cx="100.14" cy="37.47" r="9.4"/><circle cx="100.25" cy="37.02" r="9.4"/>
-      <circle cx="100.37" cy="36.57" r="9.4"/><circle cx="100.5" cy="36.12" r="9.4"/><circle cx="100.64" cy="35.67" r="9.4"/><circle cx="100.79" cy="35.22" r="9.4"/><circle cx="100.95" cy="34.78" r="9.4"/><circle cx="101.12" cy="34.34" r="9.4"/><circle cx="101.3" cy="33.89" r="9.4"/><circle cx="101.5" cy="33.45" r="9.4"/>
-      <circle cx="101.7" cy="33.01" r="9.4"/><circle cx="101.91" cy="32.57" r="9.4"/><circle cx="102.14" cy="32.13" r="9.4"/><circle cx="102.38" cy="31.7" r="9.4"/><circle cx="102.64" cy="31.26" r="9.37"/><circle cx="102.9" cy="30.83" r="9.28"/><circle cx="103.19" cy="30.4" r="9.19"/><circle cx="103.48" cy="29.97" r="9.1"/>
-      <circle cx="103.79" cy="29.54" r="9.01"/><circle cx="104.12" cy="29.11" r="8.92"/><circle cx="104.46" cy="28.69" r="8.82"/><circle cx="104.82" cy="28.26" r="8.73"/><circle cx="105.2" cy="27.84" r="8.64"/><circle cx="105.59" cy="27.42" r="8.55"/><circle cx="106" cy="27" r="8.46"/>
-      <ellipse cx="86" cy="84" rx="13.92" ry="11.5"/>
-      <ellipse cx="84" cy="93.8" rx="7" ry="3.4"/>
-      <path d="M46 83 Q64 81 82 69" fill="none" stroke-width="23.2"/>
-      <ellipse cx="44" cy="93.8" rx="6.5" ry="3.4"/>
-      <path d="M38 83 Q26 75 20 67" fill="none" stroke-width="6.2"/>
-      <circle cx="19" cy="66" r="3.9"/>
-      <g transform="rotate(-6 36 86.66)">
-      <path d="M17.64 65 L20.46 57.8 Q23.63 49.67 28.75 52.23 L33.29 54.51 Z" stroke-width="1.6"/>
-      <path d="M54.36 65 L51.54 57.8 Q48.37 49.67 43.25 52.23 L38.71 54.51 Z" stroke-width="1.6"/>
-      <path d="M55.81 70 L55.83 71.09 L55.77 72.17 L55.63 73.25 L55.41 74.31 L55.1 75.36 L54.71 76.38 L54.23 77.37 L53.68 78.33 L53.04 79.26 L52.32 80.14 L51.53 80.98 L50.66 81.78 L49.72 82.53 L48.71 83.22 L47.64 83.85 L46.5 84.43 L45.32 84.94 L44.08 85.39 L42.8 85.78 L41.49 86.09 L40.14 86.34 L38.77 86.52 L37.39 86.62 L36 86.66 L34.61 86.62 L33.23 86.52 L31.86 86.34 L30.51 86.09 L29.2 85.78 L27.92 85.39 L26.68 84.94 L25.5 84.43 L24.36 83.85 L23.29 83.22 L22.28 82.53 L21.34 81.78 L20.47 80.98 L19.68 80.14 L18.96 79.26 L18.32 78.33 L17.77 77.37 L17.29 76.38 L16.9 75.36 L16.59 74.31 L16.37 73.25 L16.23 72.17 L16.17 71.09 L16.19 70 L16.29 68.91 L16.48 67.84 L16.74 66.78 L17.08 65.73 L17.49 64.71 L17.98 63.72 L18.53 62.76 L19.16 61.84 L19.85 60.95 L20.61 60.1 L21.43 59.31 L22.31 58.55 L23.24 57.85 L24.22 57.2 L25.26 56.61 L26.33 56.07 L27.45 55.59 L28.6 55.18 L29.79 54.82 L31 54.53 L32.23 54.3 L33.48 54.14 L34.74 54.04 L36 54.01 L37.26 54.04 L38.52 54.14 L39.77 54.3 L41 54.53 L42.21 54.82 L43.4 55.18 L44.55 55.59 L45.67 56.07 L46.74 56.61 L47.78 57.2 L48.76 57.85 L49.69 58.55 L50.57 59.31 L51.39 60.1 L52.15 60.95 L52.84 61.84 L53.47 62.76 L54.02 63.72 L54.51 64.71 L54.92 65.73 L55.26 66.78 L55.52 67.84 L55.71 68.91Z"/>
-      </g>
-      </g>
-      <g transform="rotate(-6 36 86.66)">
-      <circle cx="26.3" cy="71.67" r="4.7" fill="var(--color-cat-iris)"/>
-      <circle cx="25.36" cy="70.63" r="3.77" fill="var(--color-cat-pupil)"/>
-      <circle cx="23.77" cy="68.89" r="1.41" fill="var(--color-cat-catch-light)"/>
-      <circle cx="43.3" cy="71.67" r="4.7" fill="var(--color-cat-iris)"/>
-      <circle cx="42.36" cy="70.63" r="3.77" fill="var(--color-cat-pupil)"/>
-      <circle cx="40.78" cy="68.89" r="1.41" fill="var(--color-cat-catch-light)"/>
-      </g>
-    `,
   curled: `
       <g fill="var(--color-cat-body)" stroke="var(--color-cat-body)" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" filter="url(#cat-grain)">
       <ellipse cx="64" cy="83" rx="39.44" ry="14.5"/>
@@ -321,41 +287,6 @@ export const poses: Record<PoseName, string> = {
       <path d="M81.84 39 q5.5 9 0 18"/>
       </g>
     `,
-  'sits-up': `
-      <g fill="var(--color-cat-body)" stroke="var(--color-cat-body)" stroke-width="0" stroke-linejoin="round" stroke-linecap="round" filter="url(#cat-grain)">
-      <circle cx="85.49" cy="89" r="5"/><circle cx="85.96" cy="88.83" r="5.06"/><circle cx="86.43" cy="88.66" r="5.11"/><circle cx="86.89" cy="88.46" r="5.17"/><circle cx="87.34" cy="88.25" r="5.22"/><circle cx="87.77" cy="88.03" r="5.28"/><circle cx="88.2" cy="87.8" r="5.33"/><circle cx="88.62" cy="87.55" r="5.39"/>
-      <circle cx="89.03" cy="87.29" r="5.44"/><circle cx="89.43" cy="87.01" r="5.5"/><circle cx="89.83" cy="86.73" r="5.55"/><circle cx="90.21" cy="86.43" r="5.61"/><circle cx="90.58" cy="86.12" r="5.66"/><circle cx="90.95" cy="85.79" r="5.72"/><circle cx="91.31" cy="85.46" r="5.77"/><circle cx="91.65" cy="85.12" r="5.83"/>
-      <circle cx="91.99" cy="84.76" r="5.88"/><circle cx="92.32" cy="84.39" r="5.94"/><circle cx="92.65" cy="84.02" r="5.99"/><circle cx="92.96" cy="83.63" r="6.05"/><circle cx="93.26" cy="83.23" r="6.1"/><circle cx="93.56" cy="82.83" r="6.16"/><circle cx="93.85" cy="82.41" r="6.21"/><circle cx="94.13" cy="81.99" r="6.27"/>
-      <circle cx="94.4" cy="81.55" r="6.32"/><circle cx="94.66" cy="81.11" r="6.38"/><circle cx="94.92" cy="80.66" r="6.43"/><circle cx="95.16" cy="80.2" r="6.49"/><circle cx="95.4" cy="79.74" r="6.54"/><circle cx="95.63" cy="79.26" r="6.6"/><circle cx="95.85" cy="78.78" r="6.65"/><circle cx="96.07" cy="78.29" r="6.71"/>
-      <circle cx="96.28" cy="77.8" r="6.76"/><circle cx="96.47" cy="77.3" r="6.82"/><circle cx="96.66" cy="76.79" r="6.87"/><circle cx="96.85" cy="76.28" r="6.93"/><circle cx="97.02" cy="75.76" r="6.98"/><circle cx="97.19" cy="75.23" r="7.04"/><circle cx="97.35" cy="74.7" r="7.1"/><circle cx="97.51" cy="74.17" r="7.15"/>
-      <circle cx="97.65" cy="73.63" r="7.21"/><circle cx="97.79" cy="73.09" r="7.26"/><circle cx="97.92" cy="72.54" r="7.32"/><circle cx="98.04" cy="71.99" r="7.37"/><circle cx="98.16" cy="71.43" r="7.43"/><circle cx="98.27" cy="70.87" r="7.48"/><circle cx="98.37" cy="70.31" r="7.54"/><circle cx="98.47" cy="69.75" r="7.59"/>
-      <circle cx="98.55" cy="69.18" r="7.65"/><circle cx="98.63" cy="68.61" r="7.7"/><circle cx="98.71" cy="68.04" r="7.76"/><circle cx="98.78" cy="67.46" r="7.81"/><circle cx="98.84" cy="66.89" r="7.87"/><circle cx="98.89" cy="66.31" r="7.92"/><circle cx="98.94" cy="65.74" r="7.98"/><circle cx="98.98" cy="65.16" r="8.03"/>
-      <circle cx="99.01" cy="64.58" r="8.09"/><circle cx="99.04" cy="64" r="8.14"/><circle cx="99.06" cy="63.42" r="8.2"/><circle cx="99.07" cy="62.84" r="8.25"/><circle cx="99.08" cy="62.26" r="8.31"/><circle cx="99.08" cy="61.69" r="8.36"/><circle cx="99.08" cy="61.11" r="8.42"/><circle cx="99.07" cy="60.54" r="8.47"/>
-      <circle cx="99.05" cy="59.96" r="8.53"/><circle cx="99.03" cy="59.39" r="8.58"/><circle cx="99" cy="58.82" r="8.64"/><circle cx="98.96" cy="58.25" r="8.69"/><circle cx="98.92" cy="57.69" r="8.75"/><circle cx="98.88" cy="57.13" r="8.8"/><circle cx="98.82" cy="56.57" r="8.86"/><circle cx="98.77" cy="56.01" r="8.91"/>
-      <circle cx="98.7" cy="55.46" r="8.97"/><circle cx="98.63" cy="54.91" r="9.03"/><circle cx="98.56" cy="54.37" r="9.08"/><circle cx="98.48" cy="53.83" r="9.14"/><circle cx="98.39" cy="53.3" r="9.19"/><circle cx="98.3" cy="52.77" r="9.25"/><circle cx="98.2" cy="52.24" r="9.3"/><circle cx="98.1" cy="51.72" r="9.36"/>
-      <circle cx="97.99" cy="51.21" r="9.4"/><circle cx="97.88" cy="50.7" r="9.4"/><circle cx="97.76" cy="50.2" r="9.4"/><circle cx="97.64" cy="49.71" r="9.4"/><circle cx="97.51" cy="49.22" r="9.4"/><circle cx="97.37" cy="48.74" r="9.4"/><circle cx="97.24" cy="48.26" r="9.4"/><circle cx="97.09" cy="47.8" r="9.4"/>
-      <circle cx="96.95" cy="47.34" r="9.4"/><circle cx="96.79" cy="46.89" r="9.4"/><circle cx="96.64" cy="46.45" r="9.4"/><circle cx="96.47" cy="46.01" r="9.4"/><circle cx="96.31" cy="45.59" r="9.4"/><circle cx="96.14" cy="45.17" r="9.4"/><circle cx="95.96" cy="44.77" r="9.4"/><circle cx="95.78" cy="44.37" r="9.4"/>
-      <circle cx="95.59" cy="43.98" r="9.4"/><circle cx="95.41" cy="43.61" r="9.4"/><circle cx="95.21" cy="43.24" r="9.4"/><circle cx="95.01" cy="42.88" r="9.4"/><circle cx="94.81" cy="42.54" r="9.4"/><circle cx="94.61" cy="42.21" r="9.35"/><circle cx="94.4" cy="41.88" r="9.28"/><circle cx="94.18" cy="41.57" r="9.22"/>
-      <circle cx="93.96" cy="41.27" r="9.15"/><circle cx="93.74" cy="40.99" r="9.08"/><circle cx="93.52" cy="40.71" r="9.01"/><circle cx="93.29" cy="40.45" r="8.94"/><circle cx="93.05" cy="40.2" r="8.87"/><circle cx="92.82" cy="39.97" r="8.8"/><circle cx="92.58" cy="39.75" r="8.73"/><circle cx="92.33" cy="39.54" r="8.67"/>
-      <circle cx="92.08" cy="39.34" r="8.6"/><circle cx="91.83" cy="39.17" r="8.53"/><circle cx="91.58" cy="39" r="8.46"/>
-      <path d="M53.82 97 C39.69 92 38.72 64.2 52.6 53 C62.35 46 79.4 48 86.71 63 C94.74 79.8 95.72 94 83.54 97 Z"/>
-      <ellipse cx="55.77" cy="93.8" rx="6.68" ry="3.6"/>
-      <ellipse cx="68.44" cy="93.8" rx="6.68" ry="3.6"/>
-      <g transform="rotate(6 60.12 56.5)">
-      <path d="M41.38 34.4 L44.22 26.65 Q47.49 17.74 52.77 20.92 L57.35 23.69 Z" stroke-width="1.6"/>
-      <path d="M78.85 34.4 L76.01 26.65 Q72.74 17.74 67.46 20.92 L62.88 23.69 Z" stroke-width="1.6"/>
-      <path d="M80.33 39.5 L80.35 40.61 L80.29 41.72 L80.15 42.82 L79.92 43.9 L79.6 44.96 L79.2 46.01 L78.72 47.02 L78.15 48 L77.5 48.94 L76.77 49.85 L75.96 50.71 L75.08 51.52 L74.12 52.28 L73.09 52.99 L71.99 53.63 L70.83 54.22 L69.62 54.75 L68.36 55.21 L67.05 55.6 L65.71 55.92 L64.34 56.17 L62.94 56.35 L61.53 56.46 L60.12 56.5 L58.7 56.46 L57.29 56.35 L55.89 56.17 L54.52 55.92 L53.18 55.6 L51.87 55.21 L50.61 54.75 L49.4 54.22 L48.24 53.63 L47.15 52.99 L46.12 52.28 L45.16 51.52 L44.27 50.71 L43.46 49.85 L42.73 48.94 L42.08 48 L41.51 47.02 L41.03 46.01 L40.63 44.96 L40.31 43.9 L40.08 42.82 L39.94 41.72 L39.88 40.61 L39.9 39.5 L40.01 38.39 L40.19 37.29 L40.46 36.21 L40.81 35.15 L41.23 34.11 L41.72 33.09 L42.29 32.11 L42.93 31.17 L43.64 30.27 L44.41 29.4 L45.25 28.59 L46.14 27.82 L47.09 27.1 L48.1 26.44 L49.15 25.84 L50.25 25.29 L51.39 24.8 L52.57 24.37 L53.78 24.01 L55.01 23.71 L56.27 23.48 L57.54 23.31 L58.83 23.21 L60.12 23.18 L61.4 23.21 L62.69 23.31 L63.96 23.48 L65.22 23.71 L66.45 24.01 L67.66 24.37 L68.84 24.8 L69.98 25.29 L71.08 25.84 L72.13 26.44 L73.14 27.1 L74.09 27.82 L74.98 28.59 L75.82 29.4 L76.59 30.27 L77.3 31.17 L77.94 32.11 L78.51 33.09 L79 34.11 L79.42 35.15 L79.77 36.21 L80.04 37.29 L80.22 38.39Z"/>
-      </g>
-      </g>
-      <g transform="rotate(6 60.12 56.5)">
-      <circle cx="50.24" cy="41.2" r="4.8" fill="var(--color-cat-iris)"/>
-      <circle cx="49.37" cy="41.97" r="3.53" fill="var(--color-cat-pupil)"/>
-      <circle cx="47.89" cy="40.35" r="1.44" fill="var(--color-cat-catch-light)"/>
-      <circle cx="67.59" cy="41.2" r="4.8" fill="var(--color-cat-iris)"/>
-      <circle cx="66.73" cy="41.97" r="3.53" fill="var(--color-cat-pupil)"/>
-      <circle cx="65.25" cy="40.35" r="1.44" fill="var(--color-cat-catch-light)"/>
-      </g>
-    `,
 };
 
 // The contact shadow under each pose, in viewBox units: centre, half-width and strength.
@@ -366,10 +297,8 @@ export const shadows: Record<PoseName, { cx: number; rx: number; opacity: number
   stalk: { cx: 60.0, rx: 40.0, opacity: 1.0 },
   back: { cx: 60.0, rx: 40.0, opacity: 1.0 },
   paw: { cx: 60.0, rx: 40.0, opacity: 1.0 },
-  pounce: { cx: 60.0, rx: 40.0, opacity: 1.0 },
   curled: { cx: 60.0, rx: 40.0, opacity: 1.0 },
   purring: { cx: 60.0, rx: 40.0, opacity: 1.0 },
-  'sits-up': { cx: 60.0, rx: 40.0, opacity: 1.0 },
 };
 
 // Poses with eye groups (`data-cat-eyes`, with a `data-cat-look` pair for each pupil): the ones that can blink and follow the cursor.
@@ -385,8 +314,6 @@ export const hitBoxes: Record<PoseName, { x: number; y: number; w: number; h: nu
   stalk: { x: 13, y: 18, w: 98, h: 80 },
   back: { x: 23, y: 33, w: 86, h: 64 },
   paw: { x: 8, y: 46, w: 106, h: 51 },
-  pounce: { x: 13, y: 25, w: 98, h: 73 },
   curled: { x: 24, y: 66, w: 80, h: 32 },
   purring: { x: 25.5, y: 25.8, w: 84.2, h: 71.6 },
-  'sits-up': { x: 25.5, y: 25.8, w: 84.2, h: 71.6 },
 };

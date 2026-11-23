@@ -180,11 +180,10 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.getByRole('link', { name: /Open live tool/ })).toHaveCount(0);
   });
 
-  test("keeps the compliance track's parts off the page: no lifecycle diagram, bridges, demo or egg", async ({ page }) => {
+  test("keeps the compliance track's parts off the page: no lifecycle diagram, bridges or demo", async ({ page }) => {
     await expect(page.locator('nav.life')).toHaveCount(0);
     await expect(page.locator('.bridge')).toHaveCount(0);
     await expect(page.locator('[data-demo-root], [data-demo-beat]')).toHaveCount(0);
-    await expect(page.locator('[data-egg-root], [data-egg-window]')).toHaveCount(0);
   });
 
   test('has the Ridgeline scenery', async ({ page }) => {

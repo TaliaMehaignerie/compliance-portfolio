@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import sharp from 'sharp';
-import { cat, easterEgg, scenery } from '../../src/config/flags.ts';
+import { scenery } from '../../src/config/flags.ts';
 import { demoBeatIds } from '../../src/config/demo-beats.ts';
 import { contrastFailures, type TextSample } from './lib/contrast.ts';
 import { listPages } from './lib/files.ts';
@@ -69,17 +69,10 @@ for (const { route } of pages) {
 
       // Samples the viewport as it is now and appends any contrast failures.
       const failures: string[] = [];
-      // `only` narrows what is sampled to what the reader can see (the egg's window hides the page text outside
-      // its opening behind the frame and the wall, so that text is not read there).
-      async function sampleViewport(where: string, only?: (sample: { text: string; rect: { x: number; y: number; width: number; height: number } }) => { x: number; y: number; width: number; height: number } | null) {
+      async function sampleViewport(where: string) {
         const collected = await page.evaluate(collectSamples);
         const { unreadable } = collected;
-        const samples = only
-          ? collected.samples.flatMap((s) => {
-              const rect = only(s);
-              return rect ? [{ ...s, rect }] : [];
-            })
-          : collected.samples;
+        const samples = collected.samples;
         failures.push(...unreadable.map((u) => `${where}: ${u}`));
 
         // With the text (and its underline, which is not text) hidden, the pixels under each text rect
@@ -141,31 +134,6 @@ for (const { route } of pages) {
         await expect(page.locator('[data-demo-stage] ol.demo__tracker [aria-current="step"]')).toContainText('Hard block');
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         await sampleViewport(`/${route} at ${viewport.width}px, demo on the Hard block beat`);
-      }
-
-      // About with the egg's window open: the page text shows through the opening over the scene, and the Close
-      // window button sits on the wall. Five pets open it; it is sampled once it has settled.
-      if (route === '' && easterEgg && cat) {
-        for (let i = 0; i < 5; i++) await page.locator('[data-cat-button]').first().click({ force: true });
-        await page.locator('html[data-egg="open"]').waitFor({ timeout: 10_000 });
-        await page.locator('[data-egg-window][data-egg-shown]').waitFor({ timeout: 10_000 });
-        await page.waitForTimeout(1000);
-        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-        const opening = (await page.locator('[data-egg-opening]').boundingBox())!;
-        await sampleViewport(`/${route} at ${viewport.width}px, the egg's window open`, (sample) => {
-          // The window's own text (the Close button on the wall, the labels on the sill and floor) is read where it is;
-          // the page's text only inside the opening.
-          if (['Close window', 'Esc', 'Feed the cat', 'Give water', 'Play'].includes(sample.text)) return sample.rect;
-          const x = Math.max(sample.rect.x, opening.x);
-          const y = Math.max(sample.rect.y, opening.y);
-          const right = Math.min(sample.rect.x + sample.rect.width, opening.x + opening.width);
-          const bottom = Math.min(sample.rect.y + sample.rect.height, opening.y + opening.height);
-          return right - x >= 2 && bottom - y >= 4 ? { x, y, width: right - x, height: bottom - y } : null;
-        });
-        await page.keyboard.press('Escape');
-        await page.locator('html[data-egg]').waitFor({ state: 'detached', timeout: 10_000 });
-        // The window fades out for a moment after that; its fading labels are not for the next sample to read.
-        await page.locator('[data-egg-window]').waitFor({ state: 'hidden', timeout: 10_000 });
       }
 
       // Each toggletip, open: its popover and the highlighted term sit over the page.

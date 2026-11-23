@@ -10,7 +10,3 @@ declare module 'flourish:cat' {
   export default Cat;
 }
 
-declare module 'flourish:egg' {
-  const Egg: typeof import('./enhancements/easter-egg/Egg.astro').default;
-  export default Egg;
-}

@@ -7,7 +7,7 @@ The record of the launch pass (Story 6.3). Fill in the date as `YYYY-MM-DD` and 
 | Projects confirmed complete or nearly complete | Tal confirms; any project not done stays an honest scope card | | |
 | NIST repo ready | The external repo has a README with screenshots, setup and the `_bmad-output/` explanation, and a LICENSE, since the site links to it | | |
 | Verify passes | `npm run launch` (type check, tests and `npm run verify -- --launch`) | | |
-| Text contrast | Verify samples contrast at 1280px and 390px; also look at About with the egg window open | | |
+| Text contrast | Verify samples contrast at 1280px and 390px | | |
 | Real phones | One real iPhone and one real Android via `astro preview --host`, throttled network, keyboard-only where it applies, and a screen-reader spot check of the demo, the toggletips and the cat button | | |
 | Reduced motion | Verify's no-animation checks, and by eye on a real phone with reduced motion on | | |
 | No dead links | Verify's link check (needs network), including the live-tool link and the spreadsheet download | | |

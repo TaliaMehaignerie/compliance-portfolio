@@ -356,19 +356,14 @@ test.describe('scenery luminance', () => {
 });
 
 test.describe('bad flags', () => {
-  test('easterEgg true with cat false fails and names both flags', () => {
-    expect(() => resolveFlags({ scenery: false, cat: false, easterEgg: true })).toThrow(/easterEgg.*cat|cat.*easterEgg/);
-  });
-
-  test('valid combinations pass and VERIFY_FLAGS_OFF forces everything off', () => {
-    expect(resolveFlags({ scenery: true, cat: true, easterEgg: true })).toEqual({ scenery: true, cat: true, easterEgg: true });
-    expect(resolveFlags({ scenery: false, cat: true, easterEgg: false })).toEqual({ scenery: false, cat: true, easterEgg: false });
-    expect(resolveFlags({ scenery: true, cat: true, easterEgg: true }, true)).toEqual({ scenery: false, cat: false, easterEgg: false });
+  test('every combination of the two flags is valid, and VERIFY_FLAGS_OFF forces everything off', () => {
+    for (const scenery of [true, false]) for (const cat of [true, false]) expect(resolveFlags({ scenery, cat })).toEqual({ scenery, cat });
+    expect(resolveFlags({ scenery: true, cat: true }, true)).toEqual({ scenery: false, cat: false });
   });
 });
 
 test.describe('residue', () => {
-  const off = { scenery: false, cat: false, easterEgg: false };
+  const off = { scenery: false, cat: false };
 
   test('data-cat-x in dist while cat is off fails, naming the file', () => {
     const failures = findResidue([{ path: 'dist/index.html', text: '<div data-cat-x="1"></div>' }], off);
@@ -377,10 +372,10 @@ test.describe('residue', () => {
     expect(failures[0]).toContain('data-cat-x');
   });
 
-  test('scenery and egg hooks are caught in CSS and JS too', () => {
+  test('scenery and cat hooks are caught in CSS and JS too', () => {
     const files = [
       { path: 'dist/a.css', text: '[data-scenery-layer]{}' },
-      { path: 'dist/b.js', text: 'el.dataset; "data-egg-room"' },
+      { path: 'dist/b.js', text: 'el.dataset; "data-cat-room"' },
     ];
     expect(findResidue(files, off)).toHaveLength(2);
   });
@@ -389,26 +384,26 @@ test.describe('residue', () => {
     const failures = findResidue([{ path: 'dist/index.html', text: '<filter id="cat-grain"></filter>' }], off);
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain('cat-grain');
-    expect(findResidue([{ path: 'dist/index.html', text: 'cat-grain' }], { scenery: false, cat: true, easterEgg: false })).toEqual([]);
+    expect(findResidue([{ path: 'dist/index.html', text: 'cat-grain' }], { scenery: false, cat: true })).toEqual([]);
     // The shared colour token stays in the build with the flag off.
     expect(findResidue([{ path: 'dist/a.css', text: ':root{--color-cat-grain:#262a33}' }], off)).toEqual([]);
     expect(findResidue([{ path: 'dist/a.html', text: '<g filter="url(#cat-grain)">' }], off)).toHaveLength(1);
   });
 
   test('a flag that is on may keep its hooks; clean output passes', () => {
-    expect(findResidue([{ path: 'x.html', text: 'data-cat-x' }], { scenery: false, cat: true, easterEgg: false })).toEqual([]);
+    expect(findResidue([{ path: 'x.html', text: 'data-cat-x' }], { scenery: false, cat: true })).toEqual([]);
     expect(findResidue([{ path: 'x.html', text: '<p data-motion="full">hi</p>' }], off)).toEqual([]);
   });
 });
 
 test.describe('files a flag leaves behind', () => {
-  const none = { scenery: false, cat: false, easterEgg: false };
+  const none = { scenery: false, cat: false };
 
   test('a file named for a flag that is off fails, a flag that is on may keep it', () => {
-    const files = ['dist/_astro/Cat.D8x3.css', 'dist/_astro/cat.abc123.js', 'dist/_astro/scenery.xyz.js', 'dist/_astro/EasterEgg.q1.css'];
-    expect(flagFileProblems(files, none)).toHaveLength(4);
-    expect(flagFileProblems(files, { scenery: true, cat: true, easterEgg: true })).toEqual([]);
-    expect(flagFileProblems(files, { scenery: true, cat: true, easterEgg: false })).toHaveLength(1);
+    const files = ['dist/_astro/Cat.D8x3.css', 'dist/_astro/cat.abc123.js', 'dist/_astro/scenery.xyz.js'];
+    expect(flagFileProblems(files, none)).toHaveLength(3);
+    expect(flagFileProblems(files, { scenery: true, cat: true })).toEqual([]);
+    expect(flagFileProblems(files, { scenery: false, cat: true })).toHaveLength(1);
   });
 
   test('a hash or a word that merely contains "cat" is not the cat, but a camel-case name is', () => {
@@ -417,11 +412,11 @@ test.describe('files a flag leaves behind', () => {
     expect(flagFileProblems(['_astro/CatPurr.abc.js', '_astro/catSprite.svg', 'img/cat-moth.png'], none)).toHaveLength(3);
   });
 
-  test('an audio file fails unless the cat or the egg is on', () => {
+  test('an audio file fails unless the cat is on', () => {
     const sound = ['dist/_astro/purr.D41.mp3', 'dist/audio/purr.OGG', 'dist/x.weba'];
     expect(flagFileProblems(sound, none)).toHaveLength(3);
     expect(flagFileProblems(sound, { ...none, cat: true })).toEqual([]);
-    expect(flagFileProblems(sound, { ...none, easterEgg: true })).toEqual([]);
+    expect(flagFileProblems(sound, { ...none, scenery: true })).toHaveLength(3);
     // A .webm is usually video, so it is not treated as sound.
     expect(flagFileProblems(['dist/photo.png', 'dist/a.html', 'dist/clip.webm'], none)).toEqual([]);
   });

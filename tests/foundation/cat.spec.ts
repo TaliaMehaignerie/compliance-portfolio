@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { cat } from '../../src/config/flags.ts';
 import { collectBlockers, overlapProblems, overlaps, type Box } from '../verify/lib/overlap.ts';
@@ -21,8 +21,9 @@ const circles = (art: string, fill: string) =>
   [...art.matchAll(new RegExp(`<circle cx="-?[\\d.]+" cy="[\\d.]+" r="([\\d.]+)" fill="var\\(${fill}\\)"`, 'g'))].map((m) => Number(m[1]));
 
 test.describe('the artwork', () => {
-  test('there are ten poses: the five old ones, the four new ones and the egg\'s', () => {
-    expect([...poseNames]).toEqual(['loaf', 'sitting', 'lookup', 'stalk', 'back', 'paw', 'pounce', 'curled', 'purring', 'sits-up']);
+  test('there are eight poses, and none of the easter egg\'s', () => {
+    expect([...poseNames]).toEqual(['loaf', 'sitting', 'lookup', 'stalk', 'back', 'paw', 'curled', 'purring']);
+    for (const removed of ['pounce', 'sits-up']) expect(poses, removed).not.toHaveProperty(removed);
     expect(viewBox).toBe('0 0 120 100');
     for (const name of poseNames) expect(poses[name].length, name).toBeGreaterThan(1000);
     for (const removed of ['hop', 'stretch', 'static']) expect(poses, removed).not.toHaveProperty(removed);
@@ -46,7 +47,7 @@ test.describe('the artwork', () => {
     });
   }
 
-  test('open eyes are a round iris, a round pupil at about 68% (wider in the pounce) and a catch-light', () => {
+  test('open eyes are a round iris, a round pupil at about 68% (wider in the stalk) and a catch-light', () => {
     for (const name of ['sitting', 'lookup'] as const) {
       const iris = circles(poses[name], '--color-cat-iris');
       const pupil = circles(poses[name], '--color-cat-pupil');
@@ -56,7 +57,7 @@ test.describe('the artwork', () => {
       expect(pupil[0]! / iris[0]!, name).toBeLessThan(0.72);
       expect(circles(poses[name], '--color-cat-catch-light').length, name).toBe(2);
     }
-    for (const name of ['pounce', 'stalk'] as const) {
+    for (const name of ['stalk'] as const) {
       const [iris] = circles(poses[name], '--color-cat-iris');
       const [pupil] = circles(poses[name], '--color-cat-pupil');
       expect(pupil! / iris!, name).toBeGreaterThan(0.75);
@@ -778,201 +779,15 @@ test.describe('petting', () => {
     await expect(pet(page, 0)).toBeFocused();
   });
 });
+// ---- giving up ----
 
-// ---- the controller ----
-
-test.describe('the controller', () => {
+test.describe('when the cats cannot start or give up', () => {
   test.skip(!cat, 'the cat flag is off: there is no cat to test');
 
-  // The controller is its own chunk, so that the easter egg's script and the cat share one instance.
-  type Handle = { pose(n: string): void; look(x: number, y: number): void; purr(): void; release(): void };
-  type Controller = {
-    acquire(options?: { at: HTMLElement; place?: 'card' | 'photo' }): Handle | null;
-    onPet(l: () => void): () => void;
-  };
-  const controllerUrl = () => {
-    const file = readdirSync('dist/_astro').find((f) => /^cat-controller\..*\.js$/.test(f));
-    expect(file, 'the controller chunk in the build').toBeTruthy();
-    return `/_astro/${file}`;
-  };
-  type W = { ctl: Controller; pets: number; handle: Handle | null; second: unknown };
-  const withController = async (page: Page) => {
-    await page.evaluate(async (url) => {
-      (window as unknown as W).ctl = ((await import(/* @vite-ignore */ url)) as { controller: Controller }).controller;
-    }, controllerUrl());
-  };
   const poses = (page: Page) => page.locator('[data-cat-root]').evaluateAll((roots) => roots.map((r) => r.getAttribute('data-cat-pose')));
   const order = ['loaf', 'lookup', 'back', 'sitting', 'curled'];
-  const ready = async (page: Page) => {
-    await page.setViewportSize(wide);
-    await page.goto('/compliance/');
-    await expect(page.locator('[data-cat-root]').first()).toHaveAttribute('data-cat-alive', '');
-    await withController(page);
-  };
-  const nearest = (page: Page) =>
-    page.evaluate(() => {
-      const middle = innerHeight / 2;
-      const d = [...document.querySelectorAll('[data-cat-root]')].map((r) => {
-        const b = r.getBoundingClientRect();
-        return Math.abs((b.top + b.bottom) / 2 - middle);
-      });
-      return d.indexOf(Math.min(...d));
-    });
 
-  test('acquire() takes the cat nearest the middle, or the one petted last; a second acquire() is null until release', async ({ page }) => {
-    await ready(page);
-    await page.locator('[data-cat-root]').nth(2).scrollIntoViewIfNeeded();
-    await page.evaluate(() => scrollBy(0, -200));
-    const near = await nearest(page);
-    await page.evaluate(() => {
-      const w = window as unknown as W;
-      w.handle = w.ctl.acquire();
-      w.second = w.ctl.acquire();
-    });
-    expect(await page.evaluate(() => (window as unknown as W).second)).toBeNull();
-    await page.evaluate(() => (window as unknown as W).handle!.pose('sits-up'));
-    await expect.poll(() => poses(page)).toEqual(order.map((p, i) => (i === near ? 'sits-up' : p)));
-    await page.evaluate(() => (window as unknown as W).handle!.release());
-    await expect.poll(() => poses(page)).toEqual(order);
-    expect(
-      await page.evaluate(() => {
-        const taken = (window as unknown as W).ctl.acquire();
-        taken?.release();
-        return taken !== null;
-      }),
-    ).toBe(true);
-
-    // After a pet, that cat, wherever it is.
-    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    const other = near === 4 ? 3 : 4;
-    await page.locator('[data-cat-button]').nth(other).click({ force: true });
-    await expect.poll(() => poses(page).then((p) => p[other])).toBe('purring');
-    await expect.poll(() => poses(page), { timeout: 4000 }).toEqual(order);
-    await page.evaluate(() => {
-      const w = window as unknown as W;
-      w.ctl.acquire()!.pose('pounce');
-    });
-    await expect.poll(() => poses(page)).toEqual(order.map((p, i) => (i === other ? 'pounce' : p)));
-  });
-
-  test('onPet fires for every cat; a held cat does not purr on a pet, its holder decides; release puts its pose back', async ({ page }) => {
-    await ready(page);
-    await page.evaluate(() => {
-      const w = window as unknown as W;
-      w.pets = 0;
-      w.ctl.onPet(() => w.pets++);
-    });
-    await page.locator('[data-cat-button]').nth(0).click({ force: true });
-    await page.locator('[data-cat-button]').nth(3).scrollIntoViewIfNeeded();
-    await page.locator('[data-cat-button]').nth(3).click({ force: true });
-    expect(await page.evaluate(() => (window as unknown as W).pets)).toBe(2);
-    await expect.poll(() => poses(page), { timeout: 4000 }).toEqual(order);
-    // Held: the pet is announced, the cat does not purr.
-    await page.evaluate(() => ((window as unknown as W).handle = (window as unknown as W).ctl.acquire()));
-    await expect(page.locator('[data-cat-held]')).toHaveCount(1);
-    await page.locator('[data-cat-button]').nth(3).click({ force: true });
-    await page.waitForTimeout(250);
-    expect(await page.evaluate(() => (window as unknown as W).pets)).toBe(3);
-    expect(await poses(page)).toEqual(order);
-    // It does what the handle says.
-    await page.evaluate(() => (window as unknown as W).handle!.purr());
-    await expect.poll(() => poses(page).then((p) => p[3])).toBe('purring');
-    await page.evaluate(() => (window as unknown as W).handle!.pose('sits-up'));
-    await expect.poll(() => poses(page).then((p) => p[3])).toBe('sits-up');
-    await page.evaluate(() => (window as unknown as W).handle!.release());
-    await expect.poll(() => poses(page)).toEqual(order);
-    await expect(page.locator('[data-cat-held]')).toHaveCount(0);
-  });
-
-  test('while held its idle motion pauses: no blink, and the pupils stay where the holder put them', async ({ page }) => {
-    await ready(page);
-    await page.locator('[data-cat-root][data-cat-pose="sitting"]').scrollIntoViewIfNeeded();
-    await page.locator('[data-cat-button]').nth(3).click({ force: true });
-    await expect.poll(() => poses(page), { timeout: 4000 }).toEqual(order);
-    await page.evaluate(() => ((window as unknown as W).handle = (window as unknown as W).ctl.acquire()));
-    const sitting = page.locator('[data-cat-root][data-cat-pose="sitting"]');
-    await expect(sitting).toHaveAttribute('data-cat-held', '');
-    expect(await sitting.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => (a as CSSAnimation).animationName === 'cat-blink').length)).toBe(0);
-    await page.evaluate(() => (window as unknown as W).handle!.look(9, 0));
-    expect(await sitting.evaluate((el) => parseFloat(el.style.getPropertyValue('--cat-look-x')))).toBeGreaterThan(0);
-    expect(await sitting.evaluate((el) => parseFloat(el.style.getPropertyValue('--cat-look-x')))).toBeLessThanOrEqual(1.3);
-    await page.mouse.move(5, 5);
-    await page.mouse.move(600, 300);
-    await page.waitForTimeout(150);
-    expect(await sitting.evaluate((el) => parseFloat(el.style.getPropertyValue('--cat-look-x')))).toBeGreaterThan(1.2);
-    await page.evaluate(() => (window as unknown as W).handle!.release());
-    await expect(sitting).not.toHaveAttribute('data-cat-held', '');
-    expect(await sitting.evaluate((el) => el.style.getPropertyValue('--cat-look-y'))).not.toBe('9');
-  });
-
-  test('acquire({ at }) renders an extra curled cat in the element, with its own button in the normal tab order, and release removes it', async ({ page }) => {
-    await ready(page);
-    const result = await page.evaluate(() => {
-      const w = window as unknown as W;
-      const host = document.createElement('div');
-      host.id = 'egg-host';
-      host.style.cssText = 'width:200px;height:60px;margin:120px auto';
-      document.querySelector('main')!.append(host);
-      w.pets = 0;
-      w.ctl.onPet(() => w.pets++);
-      w.handle = w.ctl.acquire({ at: host, place: 'photo' });
-      return { made: w.handle !== null, position: getComputedStyle(host).position };
-    });
-    expect(result).toEqual({ made: true, position: 'relative' });
-    const extra = page.locator('#egg-host [data-cat-root]');
-    await expect(extra).toHaveCount(1);
-    await expect(extra).toHaveAttribute('data-cat-pose', 'curled');
-    await expect(extra).toHaveAttribute('data-cat-place', 'photo');
-    await expect(extra.locator('[data-cat-pose-art]')).toHaveCount(1);
-    expect(await page.locator('#cat-grain').count(), 'the page\'s one filter is used, not added').toBe(1);
-    const button = extra.getByRole('button', { name: 'Pet the cat' });
-    await expect(button).toHaveCount(1);
-    expect(await button.getAttribute('tabindex')).toBeNull();
-    expect(await button.getAttribute('aria-hidden')).toBeNull();
-    // The page's own choice of one reachable cat is not touched by it.
-    expect(await page.locator('[data-cat-root]:not(#egg-host *) [data-cat-button]:not([tabindex="-1"])').count()).toBe(1);
-    // A pet is announced, and the holder decides what it does.
-    await button.scrollIntoViewIfNeeded();
-    await button.click();
-    await page.waitForTimeout(250);
-    expect(await page.evaluate(() => (window as unknown as W).pets)).toBe(1);
-    await expect(extra).toHaveAttribute('data-cat-pose', 'curled');
-    await page.evaluate(() => (window as unknown as W).handle!.purr());
-    await expect(extra).toHaveAttribute('data-cat-pose', 'purring');
-    await page.evaluate(() => (window as unknown as W).handle!.release());
-    await expect(page.locator('#egg-host [data-cat-root]')).toHaveCount(0);
-    expect(await page.evaluate(() => (document.querySelector('#egg-host') as HTMLElement).style.position)).toBe('');
-    expect(await poses(page)).toEqual(order);
-    // Another plain acquire() is still possible: the extra cat did not count as the held one.
-    expect(await page.evaluate(() => (window as unknown as W).ctl.acquire() !== null)).toBe(true);
-  });
-
-  test('a released handle does nothing, onPet stops when its function is called, and a throwing listener does not stop the others', async ({ page }) => {
-    await ready(page);
-    await page.evaluate(() => {
-      const w = window as unknown as W & { counts: { stopped: number; other: number } };
-      w.counts = { stopped: 0, other: 0 };
-      const off = w.ctl.onPet(() => w.counts.stopped++);
-      w.ctl.onPet(() => {
-        throw new Error('listener');
-      });
-      w.ctl.onPet(() => w.counts.other++);
-      const handle = w.ctl.acquire()!;
-      handle.release();
-      handle.purr();
-      handle.pose('sits-up');
-      handle.look(1, 1);
-      off();
-    });
-    await page.waitForTimeout(300);
-    expect(await poses(page)).toEqual(order);
-    await page.locator('[data-cat-button]').first().click({ force: true });
-    await expect.poll(() => poses(page).then((p) => p[0])).toBe('purring');
-    expect(await page.evaluate(() => (window as unknown as { counts: object }).counts)).toEqual({ stopped: 0, other: 1 });
-    expect(await page.evaluate(() => (window as unknown as W).ctl.acquire() !== null)).toBe(true);
-  });
-
-  test('if the cats cannot start, no dead button is left, the cats stay as rendered and the controller has no cat', async ({ page }) => {
+  test('if the cats cannot start, no dead button is left and the cats stay as rendered', async ({ page }) => {
     await page.setViewportSize(wide);
     await page.addInitScript(() => {
       const set = Element.prototype.setAttribute;
@@ -986,35 +801,23 @@ test.describe('the controller', () => {
     await expect(page.locator('[data-cat-button]')).toHaveCount(0);
     expect(await poses(page)).toEqual(order);
     await expect(page.locator('[data-cat-alive]')).toHaveCount(0);
-    await withController(page);
-    expect(await page.evaluate(() => (window as unknown as W).ctl.acquire())).toBeNull();
   });
 
-  test('if the cats give up after the buttons work, the buttons go, an extra cat goes and the controller has no cat', async ({ browser, baseURL }) => {
+  test('if the cats give up after the buttons work, the buttons go and the cats stay as rendered', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, viewport: wide, reducedMotion: 'reduce' });
     const page = await context.newPage();
     await page.goto('/compliance/');
     await expect(page.locator('[data-cat-button]')).toHaveCount(5);
-    await withController(page);
     await page.evaluate(() => {
-      const host = document.createElement('div');
-      host.id = 'egg-host';
-      document.querySelector('main')!.append(host);
-      (window as unknown as W).handle = (window as unknown as W).ctl.acquire({ at: host });
       const set = Element.prototype.setAttribute;
       Element.prototype.setAttribute = function (name: string, value: string) {
         if (name === 'data-cat-alive') throw new Error('no idle');
         return set.call(this, name, value);
       };
     });
-    await expect(page.locator('#egg-host [data-cat-root]')).toHaveCount(1);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await expect(page.locator('[data-cat-button]')).toHaveCount(0);
-    await expect(page.locator('#egg-host [data-cat-root]')).toHaveCount(0);
     expect(await poses(page)).toEqual(order);
-    expect(await page.evaluate(() => (window as unknown as W).ctl.acquire())).toBeNull();
-    // The dead handle does nothing.
-    await page.evaluate(() => (window as unknown as W).handle?.purr());
     await context.close();
   });
 });
