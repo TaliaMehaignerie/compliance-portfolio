@@ -16,9 +16,17 @@ const { note, summaryId } = Astro.props;
 <details class="ai-note">
   <summary id={summaryId} class="ai-note__summary">How I used AI</summary>
   <div class="ai-note__body">
-    <p><strong>What I used it for.</strong> {note.usedFor}</p>
-    <p><strong>What it got wrong.</strong> {note.gotWrong}</p>
-    <p><strong>What I corrected, and why.</strong> {note.corrected}</p>
+    {
+      note.summary !== undefined ? (
+        <p>{note.summary}</p>
+      ) : (
+        <>
+          <p><strong>What I used it for.</strong> {note.usedFor}</p>
+          <p><strong>What it got wrong.</strong> {note.gotWrong}</p>
+          <p><strong>What I corrected, and why.</strong> {note.corrected}</p>
+        </>
+      )
+    }
   </div>
 </details>
 

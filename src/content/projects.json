@@ -160,9 +160,7 @@
       }
     ],
     "aiNote": {
-      "usedFor": "[TAL: what you used AI for on this project]",
-      "gotWrong": "[TAL: what AI got wrong]",
-      "corrected": "[TAL: what you corrected, and why]"
+      "summary": "I used AI to efficiently compile the threat data for each vulnerability, fetch plugin IDs and CVEs, and convert information from screenshots into usable data. AI did not generate the scan results or the remediations."
     }
   }
 ]

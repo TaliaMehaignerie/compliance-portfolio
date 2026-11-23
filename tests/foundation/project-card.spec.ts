@@ -174,11 +174,11 @@ test.describe('manage project card', () => {
     const parts = details.locator('.ai-note__body p');
     await expect(parts).toHaveCount(3);
     await expect(parts.nth(0)).toContainText('What I used it for.');
-    await expect(parts.nth(0)).toContainText(data.aiNote.usedFor);
+    await expect(parts.nth(0)).toContainText(data.aiNote.usedFor!);
     await expect(parts.nth(1)).toContainText('What it got wrong.');
-    await expect(parts.nth(1)).toContainText(data.aiNote.gotWrong);
+    await expect(parts.nth(1)).toContainText(data.aiNote.gotWrong!);
     await expect(parts.nth(2)).toContainText('What I corrected, and why.');
-    await expect(parts.nth(2)).toContainText(data.aiNote.corrected);
+    await expect(parts.nth(2)).toContainText(data.aiNote.corrected!);
   });
 
   test('AI note chevron is text-muted and turns 90 degrees when open', async ({ page }) => {

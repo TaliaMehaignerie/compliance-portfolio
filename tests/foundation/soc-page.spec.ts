@@ -158,13 +158,16 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(section.locator('.project__stack')).toHaveCount(0);
   });
 
-  test('its AI note is still a [TAL: …] placeholder', async ({ page }) => {
+  test('its AI note is one written line, behind the closed How I used AI disclosure', async ({ page }) => {
     const section = page.locator('#nessus-lab');
     const details = section.locator('details');
     await expect(details.locator('summary')).toHaveText('How I used AI');
     expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-    await expect(details.locator('.ai-note__body p')).toHaveCount(3);
-    for (const p of await details.locator('.ai-note__body p').all()) await expect(p).toContainText('[TAL:');
+    await expect(details.locator('.ai-note__body p')).toHaveCount(1);
+    await details.locator('summary').click();
+    await expect(details.locator('.ai-note__body p')).toHaveText(nessus.aiNote.summary!);
+    await expect(details.locator('.ai-note__body p')).toContainText('AI did not generate the scan results or the remediations.');
+    await expect(page.locator('#nessus-lab')).not.toContainText('TAL:');
   });
 
   test('one "View repo" link to the public repo, opening in a new tab, and no live-tool button', async ({ page }) => {

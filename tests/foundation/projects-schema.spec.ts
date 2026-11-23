@@ -33,16 +33,16 @@ test('the seed holds gap-analysis, nist-browser, azure and nessus-lab in that or
   expect(seed.every((p) => p.anchor === p.id)).toBe(true);
 });
 
-test('the Nessus lab is a live card with a public repo, its copy written except the AI note, and a setup list instead of a stack line', () => {
+test('the Nessus lab is a live card with a public repo, all its copy written, and a setup list instead of a stack line', () => {
   const nessus = byId('nessus-lab');
   expect(nessus.status).toBe('live');
   expect((nessus.evidence as { kind: string; url: string }[]).map((e) => [e.kind, e.url])).toEqual([
     ['repo', 'https://github.com/TaliaMehaignerie/nessus-vulnerability-management-lab'],
   ]);
-  const placeholder = /^\[TAL: [^\]]+\]$/;
   const decision = nessus.decision as { point: string; why: string };
-  const aiNote = nessus.aiNote as { usedFor: string; gotWrong: string; corrected: string };
-  for (const text of [aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) expect(text).toMatch(placeholder);
+  // Its AI note is one summary line, written; nothing on the card is a placeholder any more.
+  expect(Object.keys(nessus.aiNote as object)).toEqual(['summary']);
+  expect(JSON.stringify(nessus)).not.toContain('[TAL:');
   for (const text of [nessus.description, decision.point, decision.why]) expect(text).not.toContain('TAL:');
   expect(nessus.stack).toBeUndefined();
   expect((nessus.setup as { label: string; value: string }[]).map((s) => s.label)).toEqual(['Hypervisor', 'Scanner OS', 'Scanner', 'Target']);
@@ -110,6 +110,14 @@ test('NIST carries live-tool and repo evidence', () => {
 test.describe('live', () => {
   test('without an AI note is rejected', () => {
     expect(issues(without(live, 'aiNote'))).toContain('aiNote');
+  });
+
+  test('an AI note may be one summary line instead of the three parts, but not a mix and not only some parts', () => {
+    expect(issues({ ...live, aiNote: { summary: 'I used AI to draft the parser tests, and I checked each one.' } })).toEqual([]);
+    expect(issues({ ...live, aiNote: { ...(live.aiNote as object), summary: 'Also this.' } })).toContain('aiNote');
+    expect(issues({ ...live, aiNote: without(live.aiNote as Record<string, unknown>, 'corrected') })).toContain('aiNote');
+    expect(issues({ ...live, aiNote: {} })).toContain('aiNote');
+    expect(issues({ ...live, aiNote: { summary: '  ' } })).toContain('aiNote.summary');
   });
 
   test('with a partial AI note is rejected, naming the empty part', () => {

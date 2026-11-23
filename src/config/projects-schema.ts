@@ -29,8 +29,17 @@ const evidence = z.strictObject({
   url: httpsUrl,
 });
 
-// What AI was used for, what it got wrong, and what Tal corrected and why (FR12).
-const aiNote = z.strictObject({ usedFor: text, gotWrong: text, corrected: text });
+// How AI was used (FR12): either all three parts (what it was used for, what it got wrong, what Tal corrected and why)
+// or, where that format does not fit the project, one summary line. Never a mix, and never only some of the parts.
+const aiNote = z
+  .strictObject({ summary: text.optional(), usedFor: text.optional(), gotWrong: text.optional(), corrected: text.optional() })
+  .refine(
+    (n) => {
+      const parts = [n.usedFor, n.gotWrong, n.corrected].filter((p) => p !== undefined).length;
+      return n.summary !== undefined ? parts === 0 : parts === 3;
+    },
+    { message: 'an AI note is either one summary line or all three parts (usedFor, gotWrong, corrected)' },
+  );
 
 // Scan results: one row per scan, counts by severity. Total must be the sum, so a typo cannot ship.
 const count = z.number().int().min(0);
