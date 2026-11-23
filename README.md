@@ -19,7 +19,7 @@ The site only claims what is finished. Projects still in progress appear as scop
 Three pages (there is no `/about/`):
 
 - **Compliance (`/compliance/`):** summary header, a lifecycle diagram, and the three projects told as one story, with plain-language definitions for compliance jargon.
-- **About (`/`, the home page):** who I am and my background, and the way to each track's projects.
+- **About (`/`, the home page):** who I am, my background and technical skills, and the way to each track's projects.
 - **SOC Analyst (`/soc-analyst/`):** defensive-security projects, starting with a Nessus vulnerability management lab (its card is placeholder copy until written).
 
 It is a static [Astro](https://astro.build) site with TypeScript and no UI framework. It sets no cookies, runs no analytics and has no forms. It aims for WCAG 2.2 AA: text contrast of at least 4.5:1, keyboard access, and a full static presentation with JavaScript off or reduced motion on.

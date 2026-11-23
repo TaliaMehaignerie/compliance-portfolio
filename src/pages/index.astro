@@ -10,6 +10,7 @@ import Egg from 'flourish:egg';
 import RichText from '../components/RichText.astro';
 import { contact } from '../config/contact.ts';
 import { url } from '../config/url.ts';
+import { skills } from '../config/skills.ts';
 import { getCollection } from 'astro:content';
 import type { Glossary } from '../config/term-markup.ts';
 import photo from '../assets/about-photo.jpg';
@@ -63,7 +64,17 @@ const seen = {
     </section>
 
     <section class="about-card" data-section="projects">
-      <h2>Projects</h2>
+      <h2>Technical Skills and Projects</h2>
+      <dl class="about-card__skills">
+        {
+          skills.map((skill) => (
+            <>
+              <dt>{skill.label}</dt>
+              <dd>{skill.items}</dd>
+            </>
+          ))
+        }
+      </dl>
       <div class="about-card__buttons">
         <a class="btn btn--primary" href={url('/compliance/')}>IT Compliance Projects</a>
         <a class="btn btn--ghost" href={url('/soc-analyst/')}>SOC Analyst Projects</a>
@@ -185,6 +196,25 @@ const seen = {
     box-shadow: var(--shadow-card), var(--shadow-ledge-highlight);
   }
 
+  /* One row per skill group: the label, then what is in it. */
+  .about-card__skills {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-3) var(--space-5);
+    margin: 0 0 var(--space-5);
+  }
+
+  .about-card__skills dt {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .about-card__skills dd {
+    max-width: 38em;
+    margin: 0;
+    color: var(--color-text-muted);
+  }
+
   .about-card__buttons {
     display: flex;
     flex-wrap: wrap;
@@ -222,6 +252,16 @@ const seen = {
     .about-card {
       margin-top: 56px;
       padding: var(--card-pad-mobile);
+    }
+
+    /* The label above what is in it, so a long line never squeezes beside it. */
+    .about-card__skills {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .about-card__skills dd {
+      margin-bottom: var(--space-3);
     }
   }
 </style>

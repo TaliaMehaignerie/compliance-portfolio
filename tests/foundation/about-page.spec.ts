@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { contact } from '../../src/config/contact.ts';
+import { skills } from '../../src/config/skills.ts';
 import { glossaryEntries } from './shown-text.ts';
 
 const sectionHooks = ['about-intro', 'background', 'projects', 'outside-work'];
-const sectionHeadings = ['Background', 'Projects', 'Outside of work'];
+const sectionHeadings = ['Background', 'Technical Skills and Projects', 'Outside of work'];
 
 const introText = `My name is ${contact.name}, I'm a recent computer science graduate specializing in IT Compliance and defensive cybersecurity (SOC Analyst). You can find some of my hands-on projects below.`;
 const backgroundText =
@@ -154,9 +155,53 @@ test.describe('about page: wide', () => {
     await expect(page.locator('.term__pop:popover-open')).toHaveText(`${iso.term} — ${iso.definition}`, { useInnerText: true });
   });
 
+  test('Technical skills: eight labelled groups in order, each with its line, before the buttons', async ({ page }) => {
+    const card = page.locator('[data-section="projects"]');
+    // One heading for the card; the list needs no second one saying the same.
+    await expect(card.getByRole('heading')).toHaveText('Technical Skills and Projects');
+    const labels = card.locator('dl.about-card__skills dt');
+    await expect(labels).toHaveText([
+      'Certifications',
+      'Security Tools',
+      'Security Operations',
+      'Scripting and Programming',
+      'Networking',
+      'Cloud and Infrastructure',
+      'Frameworks and Standards',
+      'Languages',
+    ]);
+    // Each label is followed by its own line, exactly as written in the skills data.
+    const values = card.locator('dl.about-card__skills dd');
+    await expect(values).toHaveText(skills.map((s) => s.items));
+    await expect(card.locator('dl.about-card__skills dd').nth(0)).toHaveText('CompTIA Security+; Microsoft Certified: Azure Fundamentals');
+    await expect(card.locator('dl.about-card__skills dd').nth(7)).toHaveText('English, French (bilingual)');
+    // The list comes before the buttons.
+    const order = await card.evaluate((el) => {
+      const top = (s: string) => el.querySelector(s)!.getBoundingClientRect().top;
+      return [top('h2'), top('dl'), top('.about-card__buttons')];
+    });
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Plain text: jargon in the list gets no toggletip (ISO 27001 has its one, in Background).
+    await expect(card.locator('.term__btn')).toHaveCount(0);
+  });
+
+  test('Technical skills: label and line side by side on a laptop, stacked on a phone', async ({ page }) => {
+    const rows = () =>
+      page.locator('dl.about-card__skills').evaluate((dl) => {
+        const dt = dl.querySelector('dt')!.getBoundingClientRect();
+        const dd = dl.querySelector('dd')!.getBoundingClientRect();
+        return { sideBySide: dd.left > dt.right - 1, sameRow: Math.abs(dd.top - dt.top) < 8, scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+    expect(await rows()).toMatchObject({ sideBySide: true, sameRow: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await rows();
+    expect(phone.sideBySide).toBe(false);
+    expect(phone.scroll).toBeLessThanOrEqual(0);
+  });
+
   test('Projects: a heading and two buttons, each to its own page, with the cat on the card', async ({ page }) => {
     const card = page.locator('[data-section="projects"]');
-    await expect(card.getByRole('heading', { level: 2 })).toHaveText('Projects');
+    await expect(card.getByRole('heading', { level: 2 })).toHaveText('Technical Skills and Projects');
     const buttons = card.getByRole('link');
     await expect(buttons).toHaveText(['IT Compliance Projects', 'SOC Analyst Projects']);
     await expect(buttons.nth(0)).toHaveAttribute('href', '/compliance/');
