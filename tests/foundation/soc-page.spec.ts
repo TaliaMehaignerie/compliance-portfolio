@@ -165,7 +165,7 @@ test.describe('SOC Analyst page: wide', () => {
     expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
     await expect(details.locator('.ai-note__body p')).toHaveCount(1);
     await details.locator('summary').click();
-    await expect(details.locator('.ai-note__body p')).toHaveText(nessus.aiNote.summary!);
+    await expect(details.locator('.ai-note__body p')).toHaveText(nessus.aiNote!.summary!);
     await expect(details.locator('.ai-note__body p')).toContainText('AI did not generate the scan results or the remediations.');
     await expect(page.locator('#nessus-lab')).not.toContainText('TAL:');
   });

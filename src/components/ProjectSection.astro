@@ -54,13 +54,19 @@ const severities = [
   { key: 'total', label: 'Total' },
 ] as const;
 const decisionPoint = live && terms(live.decision.point);
-const decisionWhy = live && terms(live.decision.why);
+const decisionWhy = live?.decision.why ? terms(live.decision.why) : undefined;
 const stack = live?.stack ? terms(live.stack) : undefined;
 const setup = live?.setup;
 const liveUrl = evidenceUrl('live-tool');
 const repoUrl = evidenceUrl('repo');
-// "Skip demo" lands on the AI note's summary, the first thing after the demo.
+// "Skip demo" lands on the first thing after the demo: the AI note's summary when the card has one, or else what
+// follows the card (the bridge sentence), which is made focusable for it.
 const aiNoteId = `${project.id}-ai-note`;
+const hasDemo = project.id === demoProjectId;
+const afterId = `${project.id}-next`;
+const skipTo = live?.aiNote ? aiNoteId : afterId;
+const skipLandsAfter = hasDemo && !live?.aiNote;
+const hasAfter = Astro.slots.has('default');
 ---
 
 <section id={project.anchor} data-section={project.id} class="project">
@@ -169,8 +175,9 @@ const aiNoteId = `${project.id}-ai-note`;
           )
         }
         <p class="project__decision">
-          {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}{' '}
-          {decisionWhy!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+          {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+          {decisionWhy && ' '}
+          {decisionWhy?.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
         {
           stack && (
@@ -195,13 +202,19 @@ const aiNoteId = `${project.id}-ai-note`;
             </div>
           )
         }
-        {project.id === demoProjectId && <DemoSequence skipTo={aiNoteId} />}
-        <AiNote note={project.aiNote} summaryId={aiNoteId} />
+        {hasDemo && <DemoSequence skipTo={skipTo} />}
+        {project.aiNote && <AiNote note={project.aiNote} summaryId={aiNoteId} />}
         <Cat pose={pose} place="card" />
       </div>
     )
   }
-  <slot />
+  {
+    hasAfter && (
+      <div class="project__after" id={skipLandsAfter ? afterId : undefined} tabindex={skipLandsAfter ? -1 : undefined}>
+        <slot />
+      </div>
+    )
+  }
 </section>
 
 <style>

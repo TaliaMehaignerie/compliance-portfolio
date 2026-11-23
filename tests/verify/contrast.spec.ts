@@ -43,6 +43,14 @@ function collectSamples() {
       const bottom = Math.min(window.innerHeight, r.bottom);
       // Skip visually-hidden slivers and anything scrolled out of the viewport.
       if (right - x < 2 || bottom - y < 4) continue;
+      // Skip page text that an open toggletip covers, even in part: the reader sees the popover there, whose own text
+      // is sampled, and the pixels under the line would mix the popover with the page.
+      if (!el.closest(':popover-open')) {
+        const xs = [x + 1, (x + right) / 2, right - 1];
+        const ys = [y + 1, (y + bottom) / 2, bottom - 1];
+        const covered = xs.some((px) => ys.some((py) => document.elementFromPoint(px, py)?.closest(':popover-open')));
+        if (covered) continue;
+      }
       samples.push({ text, color: [parts[0]!, parts[1]!, parts[2]!, alpha], rect: { x, y, width: right - x, height: bottom - y } });
     }
   }

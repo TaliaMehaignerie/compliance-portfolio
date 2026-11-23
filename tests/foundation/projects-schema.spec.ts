@@ -18,6 +18,8 @@ function issues(entry: unknown): string[] {
 }
 
 const live = byId('nist-browser');
+// A complete three-part AI note, for the cases that need one (the NIST browser has no AI note).
+const threeParts = { usedFor: 'Drafting the parser tests.', gotWrong: 'It skipped the withdrawn controls.', corrected: 'I added them back and checked each one.' };
 const inProgress = byId('azure');
 const without = (entry: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(entry).filter(([k]) => k !== key));
 
@@ -108,20 +110,27 @@ test('NIST carries live-tool and repo evidence', () => {
 });
 
 test.describe('live', () => {
-  test('without an AI note is rejected', () => {
-    expect(issues(without(live, 'aiNote'))).toContain('aiNote');
+  test('an AI note is optional: the NIST browser has none', () => {
+    expect(live.aiNote).toBeUndefined();
+    expect(issues(live)).toEqual([]);
+    expect(issues({ ...live, aiNote: threeParts })).toEqual([]);
+  });
+
+  test('the decision may be its point alone, without a why', () => {
+    expect((live.decision as Record<string, unknown>).why).toBeUndefined();
+    expect(issues({ ...live, decision: { point: 'A point.', why: 'Its reason.' } })).toEqual([]);
   });
 
   test('an AI note may be one summary line instead of the three parts, but not a mix and not only some parts', () => {
     expect(issues({ ...live, aiNote: { summary: 'I used AI to draft the parser tests, and I checked each one.' } })).toEqual([]);
-    expect(issues({ ...live, aiNote: { ...(live.aiNote as object), summary: 'Also this.' } })).toContain('aiNote');
-    expect(issues({ ...live, aiNote: without(live.aiNote as Record<string, unknown>, 'corrected') })).toContain('aiNote');
+    expect(issues({ ...live, aiNote: { ...threeParts, summary: 'Also this.' } })).toContain('aiNote');
+    expect(issues({ ...live, aiNote: without(threeParts, 'corrected') })).toContain('aiNote');
     expect(issues({ ...live, aiNote: {} })).toContain('aiNote');
     expect(issues({ ...live, aiNote: { summary: '  ' } })).toContain('aiNote.summary');
   });
 
   test('with a partial AI note is rejected, naming the empty part', () => {
-    expect(issues({ ...live, aiNote: { ...(live.aiNote as object), corrected: '  ' } })).toContain('aiNote.corrected');
+    expect(issues({ ...live, aiNote: { ...threeParts, corrected: '  ' } })).toContain('aiNote.corrected');
   });
 
   test('without evidence is rejected, whether missing or empty', () => {
@@ -158,7 +167,7 @@ test.describe('live', () => {
 
 test.describe('in-progress', () => {
   test('with an AI note is rejected', () => {
-    expect(issues({ ...inProgress, aiNote: live.aiNote })).toContain('(unknown key: aiNote)');
+    expect(issues({ ...inProgress, aiNote: threeParts })).toContain('(unknown key: aiNote)');
   });
 
   test('with a mockup is rejected', () => {

@@ -5,7 +5,7 @@
 import type { Project } from '../config/projects-schema.ts';
 
 interface Props {
-  note: Extract<Project, { status: 'live' }>['aiNote'];
+  note: NonNullable<Extract<Project, { status: 'live' }>['aiNote']>;
   // Lets a link land on the summary: it is focusable, so the jump moves focus as well as scroll.
   summaryId?: string;
 }

@@ -93,7 +93,7 @@ const colorOf = (page: Page, css: string) =>
 test.describe('static demo sequence', () => {
   test.use({ reducedMotion: 'reduce' });
 
-  test('sits between the buttons and the AI note, 24px below the buttons, as a data-avoid frame', async ({ page }) => {
+  test('sits 24px below the buttons, as a data-avoid frame, and is the last thing in the card (no AI note)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/compliance/');
     const frame = page.locator('#nist-browser [data-demo-root]');
@@ -103,11 +103,10 @@ test.describe('static demo sequence', () => {
       const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const buttons = box('#nist-browser .project__buttons');
       const demo = box('#nist-browser [data-demo-root]');
-      const note = box('#nist-browser details');
-      return { gapAbove: demo.top - buttons.bottom, gapBelow: note.top - demo.bottom };
+      return { gapAbove: demo.top - buttons.bottom };
     });
     expect(geometry.gapAbove).toBeCloseTo(24, 0);
-    expect(geometry.gapBelow).toBeCloseTo(24, 0);
+    await expect(page.locator('#nist-browser details')).toHaveCount(0);
     await expect(page.locator('[data-demo-root]')).toHaveCount(1);
   });
 
@@ -185,25 +184,26 @@ test.describe('static demo sequence', () => {
     expect(elsewhere).toBe(0);
   });
 
-  test('Skip demo lands focus and scroll on the AI note summary and leaves it closed', async ({ page }) => {
+  test('Skip demo lands focus and scroll on what follows the card: the bridge sentence', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/compliance/');
     const skip = page.locator('[data-demo-root] a.demo__skip');
-    await expect(skip).toHaveAttribute('href', '#nist-browser-ai-note');
+    await expect(skip).toHaveAttribute('href', '#nist-browser-next');
     await skip.click();
-    const summary = page.locator('#nist-browser-ai-note');
-    await expect(summary).toBeFocused();
-    await expect(summary).toBeInViewport();
-    expect(await page.locator('#nist-browser details').evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
+    const after = page.locator('#nist-browser-next');
+    await expect(after).toBeFocused();
+    await expect(after).toBeInViewport();
+    await expect(after).toContainText('A tool can record those decisions');
+    await expect(after).toHaveAttribute('tabindex', '-1');
   });
 
-  test('keyboard order in the card: buttons, Skip demo, AI note', async ({ page }) => {
+  test('keyboard order in the card: buttons, then Skip demo; the skip target is not a Tab stop', async ({ page }) => {
     await page.goto('/compliance/');
     await page.locator('#nist-browser a.btn--ghost').focus();
     await page.keyboard.press('Tab');
     await expect(page.locator('.demo__skip')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
+    await expect(page.locator('#nist-browser-next')).not.toBeFocused();
   });
 
   test('phone: all steps present, no horizontal scroll, images inside the frame', async ({ page }) => {
@@ -237,8 +237,7 @@ test.describe('static demo sequence, JS off', () => {
     await expect(page.locator('[data-demo-root] ol > li')).toHaveCount(8);
     for (const beat of seed) await expect(page.locator(`[data-demo-beat="${beat.id}"] [data-demo-caption]`)).toHaveText(beat.caption);
     await page.locator('a.demo__skip').click();
-    await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
-    expect(await page.locator('#nist-browser details').evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
+    await expect(page.locator('#nist-browser-next')).toBeInViewport();
   });
 });
 

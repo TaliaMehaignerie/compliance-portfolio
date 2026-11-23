@@ -27,7 +27,7 @@ test.describe('toggletips: markup', () => {
   test('only marked jargon is a toggletip, one per term per section, and no marker text leaks', async ({ page }) => {
     await page.goto('/compliance/');
     const buttons = page.locator('.term__btn');
-    await expect(buttons).toHaveText(['organization-defined parameter', 'ISO 27001', 'OSCAL', 'Deny mode']);
+    await expect(buttons).toHaveText(['ISO 27001', 'OSCAL', 'organization-defined parameter', 'Deny mode']);
     // Plain words are not wrapped: the buttons are exactly the marked terms, each with a popover.
     expect(await page.locator('.term__pop[popover="auto"]').count()).toBe(4);
     const ids = await page.locator('.term__pop').evaluateAll((els) => els.map((el) => el.id));
@@ -196,16 +196,17 @@ test.describe('toggletips: JS on', () => {
 
   test('Tab to a term opens it; Tab away closes it', async ({ page }) => {
     await page.goto('/compliance/');
-    await tabTo(page, 'organization-defined parameter');
-    await expect(open(page)).toHaveCount(1);
-    await expect(open(page)).toContainText(odp.definition);
-    await page.keyboard.press('Shift+Tab');
-    await expect(open(page)).toHaveCount(0);
-    // Tabbing forward moves to the next term, which opens in its place: still only one.
-    await tabTo(page, 'organization-defined parameter');
-    await page.keyboard.press('Tab');
+    // ISO 27001 is the first term on the page, so Shift+Tab from it leaves every term behind.
+    await tabTo(page, 'ISO 27001');
     await expect(open(page)).toHaveCount(1);
     await expect(open(page)).toContainText(entry('iso-27001').definition);
+    await page.keyboard.press('Shift+Tab');
+    await expect(open(page)).toHaveCount(0);
+    // Tabbing forward moves to the next term (OSCAL, in the same sentence), which opens in its place: still only one.
+    await tabTo(page, 'ISO 27001');
+    await page.keyboard.press('Tab');
+    await expect(open(page)).toHaveCount(1);
+    await expect(open(page)).toContainText(entry('oscal').definition);
   });
 
   test('a term opened by focus stays open when Enter is pressed on it', async ({ page }) => {
@@ -239,7 +240,8 @@ test.describe('toggletips: JS on', () => {
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     const { gapX, gapY, popX, popY } = await page.evaluate(() => {
-      const btn = document.querySelector<HTMLElement>('button[popovertarget]')!;
+      // The ODP term, wherever it is in the reading order.
+      const btn = [...document.querySelectorAll<HTMLElement>('button[popovertarget]')].find((b) => b.textContent!.includes('organization-defined parameter'))!;
       const pop = document.getElementById(btn.getAttribute('popovertarget')!)!;
       const b = btn.getBoundingClientRect();
       const p = pop.getBoundingClientRect();
@@ -258,7 +260,8 @@ test.describe('toggletips: JS on', () => {
     await odpButton(page).hover();
     await expect(open(page)).toHaveCount(1);
     const { gapX, gapY } = await page.evaluate(() => {
-      const btn = document.querySelector<HTMLElement>('button[popovertarget]')!;
+      // The ODP term, wherever it is in the reading order.
+      const btn = [...document.querySelectorAll<HTMLElement>('button[popovertarget]')].find((b) => b.textContent!.includes('organization-defined parameter'))!;
       const pop = document.getElementById(btn.getAttribute('popovertarget')!)!;
       const b = btn.getBoundingClientRect();
       const p = pop.getBoundingClientRect();

@@ -41,7 +41,7 @@ const readButton = (loc: Locator) =>
   });
 
 test.describe('manage project card', () => {
-  test('live card: head, description, decision, stack, buttons, closed AI note, in that order', async ({ page }) => {
+  test('live card: head, description, decision, stack, buttons, in that order, and no AI note', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/compliance/');
     const section = page.locator('#nist-browser');
@@ -49,8 +49,8 @@ test.describe('manage project card', () => {
     await expect(section.locator('h2')).toHaveText(data.title);
     await expect(section.locator('.badge')).toHaveText('Live');
     await expect(section.locator('.project__description')).toHaveText(shown(data.description), { useInnerText: true });
-    await expect(section.locator('.project__decision')).toContainText(shown(data.decision.point), { useInnerText: true });
-    await expect(section.locator('.project__decision')).toContainText(shown(data.decision.why), { useInnerText: true });
+    // The decision is its point alone.
+    await expect(section.locator('.project__decision')).toHaveText(shown(data.decision.point), { useInnerText: true });
     // The decision is plain paragraph text: no label above it.
     await expect(section.locator('.project__decision')).not.toContainText(/decision I.d point to/i);
     await expect(section.locator('.project__decision-label')).toHaveCount(0);
@@ -58,16 +58,13 @@ test.describe('manage project card', () => {
 
     const tops = await section.evaluate((el) => {
       const top = (s: string) => el.querySelector(s)!.getBoundingClientRect().top;
-      return ['.project__stage', 'h2', '.project__description', '.project__decision', '.project__stack', '.project__buttons', 'details'].map(top);
+      return ['.project__stage', 'h2', '.project__description', '.project__decision', '.project__stack', '.project__buttons'].map(top);
     });
     expect(tops.slice(1)).toEqual([...tops.slice(1)].sort((a, b) => a - b));
     expect(tops[0]).toBeLessThan(tops[1]);
 
-    const details = section.locator('details');
-    await expect(details).toHaveCount(1);
-    await expect(details.locator('summary')).toHaveText('How I used AI');
-    expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
-    await expect(details).not.toHaveAttribute('open', /.*/);
+    await expect(section.locator('details')).toHaveCount(0);
+    await expect(section).not.toContainText('How I used AI');
   });
 
   test('stack line uses meta type', async ({ page }) => {
@@ -145,9 +142,10 @@ test.describe('manage project card', () => {
     }
   });
 
-  test('AI note styling: sunken, radius xl, paddings, 15px body, three labelled parts', async ({ page }) => {
-    await page.goto('/compliance/');
-    const details = page.locator('#nist-browser details');
+  // The AI note's look is shared; the Nessus lab's card is where one is shown now.
+  test('AI note styling: sunken, radius xl, paddings, 15px body, one summary line', async ({ page }) => {
+    await page.goto('/soc-analyst/');
+    const details = page.locator('#nessus-lab details');
     const s = await details.evaluate((el) => {
       const c = getComputedStyle(el);
       const sum = getComputedStyle(el.querySelector('summary')!);
@@ -172,18 +170,14 @@ test.describe('manage project card', () => {
 
     await details.locator('summary').click();
     const parts = details.locator('.ai-note__body p');
-    await expect(parts).toHaveCount(3);
-    await expect(parts.nth(0)).toContainText('What I used it for.');
-    await expect(parts.nth(0)).toContainText(data.aiNote.usedFor!);
-    await expect(parts.nth(1)).toContainText('What it got wrong.');
-    await expect(parts.nth(1)).toContainText(data.aiNote.gotWrong!);
-    await expect(parts.nth(2)).toContainText('What I corrected, and why.');
-    await expect(parts.nth(2)).toContainText(data.aiNote.corrected!);
+    await expect(parts).toHaveCount(1);
+    await expect(parts).toContainText('I used AI to efficiently compile the threat data');
+    await expect(parts.locator('strong')).toHaveCount(0);
   });
 
   test('AI note chevron is text-muted and turns 90 degrees when open', async ({ page }) => {
-    await page.goto('/compliance/');
-    const details = page.locator('#nist-browser details');
+    await page.goto('/soc-analyst/');
+    const details = page.locator('#nessus-lab details');
     const chevron = () =>
       details.locator('summary').evaluate((el) => {
         const s = getComputedStyle(el, '::before');
@@ -203,7 +197,6 @@ test.describe('manage project card', () => {
   test('phone: card fits at 390px with no horizontal scroll, buttons inside the card', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/compliance/');
-    await page.locator('#nist-browser summary').click();
     const fit = await page.evaluate(() => {
       const card = document.querySelector('#nist-browser .project__card')!.getBoundingClientRect();
       const buttons = [...document.querySelectorAll('#nist-browser .btn')].map((b) => b.getBoundingClientRect());
@@ -229,8 +222,8 @@ test.describe('manage project card, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('AI note toggles natively by click, Enter and Space; closed again on reload', async ({ page }) => {
-    await page.goto('/compliance/');
-    const details = page.locator('#nist-browser details');
+    await page.goto('/soc-analyst/');
+    const details = page.locator('#nessus-lab details');
     const summary = details.locator('summary');
     const isOpen = () => details.evaluate((el: HTMLDetailsElement) => el.open);
 
@@ -259,6 +252,6 @@ test.describe('manage project card, JS off', () => {
   test('decision and buttons render without JS', async ({ page }) => {
     await page.goto('/compliance/');
     await expect(page.locator('#nist-browser .btn')).toHaveCount(2);
-    await expect(page.locator('#nist-browser .project__decision')).toContainText(data.decision.point);
+    await expect(page.locator('#nist-browser .project__decision')).toHaveText(shown(data.decision.point), { useInnerText: true });
   });
 });

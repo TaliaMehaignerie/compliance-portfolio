@@ -166,7 +166,8 @@ test.describe('project sections', () => {
         document.body.append(probe);
         const muted = getComputedStyle(probe).color;
         probe.remove();
-        const card = el.previousElementSibling!.getBoundingClientRect();
+        // The bridge sits in the block that follows the card (the NIST browser's is the Skip demo target).
+        const card = el.closest('.project__after')!.previousElementSibling!.getBoundingClientRect();
         return {
           color: s.color,
           muted,

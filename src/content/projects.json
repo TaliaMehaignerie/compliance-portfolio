@@ -20,10 +20,9 @@
     "stage": "Manage",
     "title": "NIST 800-53 browser",
     "status": "live",
-    "description": "A web tool for working through NIST 800-53 controls. It asks for a decision and a rationale on each [[organization-defined parameter|odp]], keeps the control text verbatim, and will not mark a control compliant until those decisions are made. It also provides an [[iso-27001]] crosswalk and [[oscal]] export.",
+    "description": "This is a web tool for managing NIST 800-53 controls. It contains a browser with all 1,014 controls and enhancements, with a search feature to easily locate each control based on title and description. All control text is verbatim from the official NIST SP 800-53 Rev. 5.2.0 catalog. The tool also provides an [[iso-27001]] crosswalk, a progress dashboard, and an [[oscal]] export.",
     "decision": {
-      "point": "A control can't be marked compliant while any of its parameters are undecided.",
-      "why": "A compliant status with open parameters would claim something the tool cannot back up. Refusing keeps progress honest, and each parameter needs a recorded decision and rationale."
+      "point": "For every control, each [[organization-defined parameter|odp]] must be decided and recorded before the control can be marked compliant."
     },
     "stack": "Astro 7 static site, Pagefind search, no backend; data stays in the browser (localStorage).",
     "evidence": [
@@ -37,12 +36,7 @@
         "label": "Source repository",
         "url": "https://github.com/TaliaMehaignerie/NIST-800-53-browser"
       }
-    ],
-    "aiNote": {
-      "usedFor": "[TAL: what you used AI for on this project]",
-      "gotWrong": "[TAL: what AI got wrong]",
-      "corrected": "[TAL: what you corrected, and why]"
-    }
+    ]
   },
   {
     "id": "azure",

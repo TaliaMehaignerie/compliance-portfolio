@@ -309,7 +309,7 @@ test.describe('the built demo', () => {
     expect(colors[6]).toBe(muted);
   });
 
-  test('keyboard order: the card\'s buttons, Previous, Next, Skip demo, the AI note', async ({ page }) => {
+  test('keyboard order: the card\'s buttons, Previous, Next, Skip demo', async ({ page }) => {
     await enhanced(page);
     await page.locator('#nist-browser a.btn--ghost').focus();
     await page.keyboard.press('Tab');
@@ -318,15 +318,13 @@ test.describe('the built demo', () => {
     await expect(nextButton(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-demo-stage] a.demo__skip')).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
   });
 
-  test('Skip demo lands on the AI note and leaves the final beat showing', async ({ page }) => {
+  test('Skip demo lands on what follows the card and leaves the final beat showing', async ({ page }) => {
     await enhanced(page);
     await page.locator('[data-demo-stage] a.demo__skip').click();
-    await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
-    await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
+    await expect(page.locator('#nist-browser-next')).toBeFocused();
+    await expect(page.locator('#nist-browser-next')).toBeInViewport();
     expect(await currentIndex(page)).toBe(beats.length - 1);
     await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);
   });
@@ -553,8 +551,8 @@ test.describe('skip demo', () => {
       }
       const states = await page.locator('[data-demo-stage] ol.demo__tracker li').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
       expect(states).toEqual(['done', 'done', 'done', 'done', 'done', 'done', 'done', 'current']);
-      await expect(page.locator('#nist-browser-ai-note')).toBeFocused();
-      await expect(page.locator('#nist-browser-ai-note')).toBeInViewport();
+      await expect(page.locator('#nist-browser-next')).toBeFocused();
+      await expect(page.locator('#nist-browser-next')).toBeInViewport();
       await expect(page.locator('.demo__stage-caption')).toHaveText(lastBeat.caption);
       await page.waitForTimeout(900);
       expect(await count()).toBe(0);
@@ -579,7 +577,8 @@ test.describe('skip demo', () => {
 
 test.describe('mode changes and the reader\'s place', () => {
   // How far below the window's top an element is; a reader's place is kept when this does not change.
-  const noteTop = (page: Page) => page.locator('#nist-browser details').evaluate((el) => el.getBoundingClientRect().top);
+  // What a reader below the demo is reading: the bridge sentence after the card.
+  const noteTop = (page: Page) => page.locator('#nist-browser p.bridge').evaluate((el) => el.getBoundingClientRect().top);
   const stepTop = (page: Page, id: string) =>
     page.locator(`[data-demo-root] [data-demo-steps] > [data-demo-beat="${id}"]`).evaluate((el) => el.getBoundingClientRect().top);
 
@@ -613,7 +612,7 @@ test.describe('mode changes and the reader\'s place', () => {
 
   test('a reader below the demo keeps their place when the stage reverts and when it comes back', async ({ page }) => {
     await enhanced(page);
-    await page.locator('#nist-browser details').scrollIntoViewIfNeeded();
+    await page.locator('#nist-browser p.bridge').scrollIntoViewIfNeeded();
     await frames(page);
     const before = await noteTop(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });

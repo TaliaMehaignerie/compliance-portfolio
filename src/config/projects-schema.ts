@@ -65,8 +65,8 @@ const remediation = z.strictObject({
 // this list needs no separate stack line.
 const setup = z.array(z.strictObject({ label: text, value: text })).min(1);
 
-// The one decision worth pointing to, and why it was made (FR6).
-const decision = z.strictObject({ point: text, why: text });
+// The one decision worth pointing to (FR6), and why it was made where that needs saying.
+const decision = z.strictObject({ point: text, why: text.optional() });
 
 const live = z.strictObject({
   ...base,
@@ -77,7 +77,8 @@ const live = z.strictObject({
   stack: text.refine((s) => !/\n/.test(s), 'must be one line').optional(),
   setup: setup.optional(),
   evidence: z.array(evidence).min(1, 'a live project needs at least one evidence link'),
-  aiNote,
+  // Optional: a project shows one only where AI had a part worth describing.
+  aiNote: aiNote.optional(),
   mockups: z.array(text).optional(),
   // Evidence a lab can show on the card itself (the SOC track's Nessus lab). Live only: they report finished work.
   results: results.optional(),
