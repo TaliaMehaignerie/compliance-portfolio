@@ -37,12 +37,24 @@ const count = z.number().int().min(0);
 const scanRow = z
   .strictObject({ scan: text, critical: count, high: count, medium: count, low: count, info: count, total: count })
   .refine((r) => r.total === r.critical + r.high + r.medium + r.low + r.info, { path: ['total'], message: 'total must be the sum of the severities' });
-const results = z.strictObject({ caption: text, rows: z.array(scanRow).min(1) });
+// The caption is optional: without one the table is still named for screen readers (see ProjectSection).
+const results = z.strictObject({ caption: text.optional(), rows: z.array(scanRow).min(1) });
 
 // What was fixed first and why: how the findings were ranked, then each fix with its reason, what was done and how
 // it was confirmed, and an optional note (for example, what was risk-accepted).
 const fix = z.strictObject({ finding: text, plugin: z.number().int().positive().optional(), why: text, did: text, verified: text });
-const remediation = z.strictObject({ intro: text, fixes: z.array(fix).min(1), note: text.optional() });
+// `criteria` lists what the ranking weighed, in order; `followUp` closes the lead-in before the fixes.
+const remediation = z.strictObject({
+  intro: text,
+  criteria: z.array(text).min(1).optional(),
+  followUp: text.optional(),
+  fixes: z.array(fix).min(1),
+  note: text.optional(),
+});
+
+// A lab's tools and setup, one labelled line each (for example "Hypervisor: Oracle VirtualBox 7.0.20"). A card with
+// this list needs no separate stack line.
+const setup = z.array(z.strictObject({ label: text, value: text })).min(1);
 
 // The one decision worth pointing to, and why it was made (FR6).
 const decision = z.strictObject({ point: text, why: text });
@@ -52,7 +64,9 @@ const live = z.strictObject({
   status: z.literal('live'),
   description: text,
   decision,
-  stack: text.refine((s) => !/\n/.test(s), 'must be one line'),
+  // One of `stack` or `setup` is required (checked below).
+  stack: text.refine((s) => !/\n/.test(s), 'must be one line').optional(),
+  setup: setup.optional(),
   evidence: z.array(evidence).min(1, 'a live project needs at least one evidence link'),
   aiNote,
   mockups: z.array(text).optional(),
@@ -72,6 +86,7 @@ const inProgress = z.strictObject({
 export const projectSchema = z
   .discriminatedUnion('status', [live, inProgress])
   .refine((p) => p.anchor === p.id, { path: ['anchor'], message: 'anchor must equal id' })
+  .refine((p) => p.status !== 'live' || p.stack !== undefined || p.setup !== undefined, { path: ['stack'], message: 'a live project needs a stack line or a setup list' })
   .refine((p) => p.track !== 'compliance' || p.stage !== undefined, { path: ['stage'], message: 'a compliance project needs a lifecycle stage' })
   .refine((p) => p.track === 'compliance' || p.stage === undefined, { path: ['stage'], message: 'only a compliance project has a lifecycle stage' });
 

@@ -64,9 +64,26 @@
     "track": "soc",
     "title": "Nessus vulnerability management lab",
     "status": "live",
-    "description": "[TAL: what the lab was and what it showed, in the first person: the scans, what I prioritized, the fixes and the rescan.]",
+    "description": "A home lab for practicing the full vulnerability management lifecycle: scan → prioritize → remediate → rescan to verify. I ran non-credentialed and credentialed Tenable Nessus scans against an intentionally vulnerable Linux host, remediated the highest-risk findings, and confirmed each fix with a follow-up scan.",
+    "setup": [
+      {
+        "label": "Hypervisor",
+        "value": "Oracle VirtualBox 7.0.20"
+      },
+      {
+        "label": "Scanner OS",
+        "value": "Ubuntu 20.04 (4 GB RAM, 1 CPU)"
+      },
+      {
+        "label": "Scanner",
+        "value": "Tenable Nessus Essentials 10.12.6"
+      },
+      {
+        "label": "Target",
+        "value": "Metasploitable 2 (Ubuntu 8.04, 2 GB RAM)"
+      }
+    ],
     "results": {
-      "caption": "Nessus Essentials, Basic Network Scan, against Metasploitable 2 on an isolated host-only network.",
       "rows": [
         {
           "scan": "Non-credentialed",
@@ -98,7 +115,14 @@
       ]
     },
     "remediation": {
-      "intro": "I ranked 32 findings, every Critical from both scans plus the non-credentialed Highs, by four things in order: reachable over the network without credentials, exploitability, threat data ([[vpr]] and [[epss]]), and impact. I fixed the top three and confirmed each one with the rescan.",
+      "intro": "I ranked the critical and high findings from both scans by 4 metrics:",
+      "criteria": [
+        "reachable over the network without credentials",
+        "exploitability (are there existing Metasploit modules for these vulnerabilities)",
+        "threat data ([[vpr]] and [[epss]])",
+        "business impact"
+      ],
+      "followUp": "I fixed the top three (summarized below) and confirmed with a rescan.",
       "fixes": [
         {
           "finding": "Bind shell backdoor",
@@ -128,7 +152,6 @@
       "point": "On end-of-life software I disabled the vulnerable service instead of patching it.",
       "why": "Ubuntu 8.04 and Tomcat 5.5 no longer get updates, so I closed the exposure by turning off VNC and Tomcat's AJP connector. For VNC a stronger password would not have helped anyway: VNC authentication uses only the first 8 characters and does not encrypt the session."
     },
-    "stack": "[TAL: the tools and the lab setup, on one line.]",
     "evidence": [
       {
         "kind": "repo",

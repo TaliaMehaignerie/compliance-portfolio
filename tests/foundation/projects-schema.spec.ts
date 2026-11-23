@@ -33,7 +33,7 @@ test('the seed holds gap-analysis, nist-browser, azure and nessus-lab in that or
   expect(seed.every((p) => p.anchor === p.id)).toBe(true);
 });
 
-test('the Nessus lab is a live card with a public repo; its decision is written and the rest of Tal\'s copy is still a placeholder', () => {
+test('the Nessus lab is a live card with a public repo, its copy written except the AI note, and a setup list instead of a stack line', () => {
   const nessus = byId('nessus-lab');
   expect(nessus.status).toBe('live');
   expect((nessus.evidence as { kind: string; url: string }[]).map((e) => [e.kind, e.url])).toEqual([
@@ -42,10 +42,10 @@ test('the Nessus lab is a live card with a public repo; its decision is written 
   const placeholder = /^\[TAL: [^\]]+\]$/;
   const decision = nessus.decision as { point: string; why: string };
   const aiNote = nessus.aiNote as { usedFor: string; gotWrong: string; corrected: string };
-  for (const text of [nessus.description, nessus.stack, aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) {
-    expect(text).toMatch(placeholder);
-  }
-  for (const text of [decision.point, decision.why]) expect(text).not.toContain('TAL:');
+  for (const text of [aiNote.usedFor, aiNote.gotWrong, aiNote.corrected]) expect(text).toMatch(placeholder);
+  for (const text of [nessus.description, decision.point, decision.why]) expect(text).not.toContain('TAL:');
+  expect(nessus.stack).toBeUndefined();
+  expect((nessus.setup as { label: string; value: string }[]).map((s) => s.label)).toEqual(['Hypervisor', 'Scanner OS', 'Scanner', 'Target']);
 });
 
 test('the Nessus lab shows its three scans, each total the sum of its severities, and its three fixes', () => {
@@ -66,7 +66,7 @@ test('the Nessus lab shows its three scans, each total the sum of its severities
 
 test.describe('scan results and remediation', () => {
   const nessus = () => byId('nessus-lab');
-  const results = () => nessus().results as { caption: string; rows: Record<string, number | string>[] };
+  const results = () => nessus().results as { caption?: string; rows: Record<string, number | string>[] };
 
   test('a total that is not the sum of its severities is rejected', () => {
     const rows = results().rows.map((r, i) => (i === 0 ? { ...r, total: 169 } : r));
@@ -86,6 +86,13 @@ test.describe('scan results and remediation', () => {
       const fixes = remediation.fixes.map((f, i) => (i === 0 ? without(f, key) : f));
       expect(issues({ ...nessus(), remediation: { ...remediation, fixes } })).toContain(`remediation.fixes.0.${key}`);
     }
+  });
+
+  test('a live project needs a stack line or a setup list, and either one is enough', () => {
+    expect(issues(without(nessus(), 'setup'))).toContain('stack');
+    expect(issues({ ...without(nessus(), 'setup'), stack: 'Nessus on Ubuntu.' })).toEqual([]);
+    expect(issues({ ...nessus(), setup: [] })).toContain('setup');
+    expect(issues({ ...nessus(), setup: [{ label: 'Scanner', value: '' }] })).toContain('setup.0.value');
   });
 
   test('both are optional on a live project and rejected on an in-progress one, which has nothing finished to report', () => {

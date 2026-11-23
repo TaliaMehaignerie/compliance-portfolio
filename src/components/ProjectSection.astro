@@ -40,6 +40,8 @@ const description = live && terms(live.description);
 const results = live?.results;
 const remediation = live?.remediation && {
   intro: terms(live.remediation.intro),
+  criteria: live.remediation.criteria?.map((c) => terms(c)),
+  followUp: live.remediation.followUp ? terms(live.remediation.followUp) : undefined,
   fixes: live.remediation.fixes.map((f) => ({ ...f, why: terms(f.why), did: terms(f.did), verified: terms(f.verified) })),
   note: live.remediation.note ? terms(live.remediation.note) : undefined,
 };
@@ -53,7 +55,8 @@ const severities = [
 ] as const;
 const decisionPoint = live && terms(live.decision.point);
 const decisionWhy = live && terms(live.decision.why);
-const stack = live && terms(live.stack);
+const stack = live?.stack ? terms(live.stack) : undefined;
+const setup = live?.setup;
 const liveUrl = evidenceUrl('live-tool');
 const repoUrl = evidenceUrl('repo');
 // "Skip demo" lands on the AI note's summary, the first thing after the demo.
@@ -75,11 +78,23 @@ const aiNoteId = `${project.id}-ai-note`;
           {description!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
         {
+          setup && (
+            <dl class="setup" aria-label="Tools and lab setup">
+              {setup.map((item) => (
+                <>
+                  <dt>{item.label}</dt>
+                  <dd>{item.value}</dd>
+                </>
+              ))}
+            </dl>
+          )
+        }
+        {
           results && (
             <div class="results">
               {/* The roles keep it a table for screen readers when narrow screens restyle the rows as blocks. */}
               <table class="results__table" role="table">
-                <caption>{results.caption}</caption>
+                <caption class:list={{ 'visually-hidden': !results.caption }}>{results.caption ?? 'Scan results by severity'}</caption>
                 <thead role="rowgroup">
                   <tr role="row">
                     <th scope="col" role="columnheader">Scan</th>
@@ -115,6 +130,18 @@ const aiNoteId = `${project.id}-ai-note`;
               <p class="fixes__intro">
                 {remediation.intro.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
               </p>
+              {remediation.criteria && (
+                <ul class="fixes__criteria">
+                  {remediation.criteria.map((c) => (
+                    <li>{c.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}</li>
+                  ))}
+                </ul>
+              )}
+              {remediation.followUp && (
+                <p class="fixes__follow-up">
+                  {remediation.followUp.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+                </p>
+              )}
               <ol class="fixes__list">
                 {remediation.fixes.map((f) => (
                   <li class="fix">
@@ -145,9 +172,13 @@ const aiNoteId = `${project.id}-ai-note`;
           {decisionPoint!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}{' '}
           {decisionWhy!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
         </p>
-        <p class="project__stack">
-          {stack!.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
-        </p>
+        {
+          stack && (
+            <p class="project__stack">
+              {stack.map((s) => (s.kind === 'term' ? <Term {...s} scope={project.id} /> : s.text))}
+            </p>
+          )
+        }
         {
           (liveUrl || repoUrl) && (
             <div class="project__buttons">
@@ -234,6 +265,31 @@ const aiNoteId = `${project.id}-ai-note`;
     font-size: var(--type-meta-size);
     font-weight: var(--type-meta-weight);
     line-height: var(--type-meta-line-height);
+  }
+
+  /* Tools and lab setup: one labelled line each, in the meta type of a stack line. */
+  .setup {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--space-1) var(--space-4);
+    margin: var(--space-5) 0 0;
+    font-family: var(--type-meta-family);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-meta-weight);
+    line-height: var(--type-meta-line-height);
+  }
+
+  .setup dt {
+    color: var(--color-text-muted);
+  }
+
+  .setup dd {
+    margin: 0;
+  }
+
+  /* With no visible caption the table keeps one for screen readers. Zero size keeps verify's contrast sampler off it. */
+  .results__table caption.visually-hidden {
+    font-size: 0;
   }
 
   /* Scan results: a compact table of counts. When its own box is too narrow for seven columns, each scan becomes a block
@@ -350,8 +406,18 @@ const aiNoteId = `${project.id}-ai-note`;
   }
 
   .fixes__intro,
-  .fixes__note {
+  .fixes__note,
+  .fixes__follow-up {
     margin: 0;
+  }
+
+  .fixes__criteria {
+    margin: var(--space-2) 0;
+    padding-left: 1.25em;
+  }
+
+  .fixes__criteria li + li {
+    margin-top: var(--space-1);
   }
 
   .fixes__list {

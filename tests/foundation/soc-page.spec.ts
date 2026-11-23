@@ -67,7 +67,10 @@ test.describe('SOC Analyst page: wide', () => {
 
   test('the scan results table: three scans by severity, with row and column headers', async ({ page }) => {
     const table = page.locator('#nessus-lab .results__table');
-    await expect(table.locator('caption')).toHaveText(/Nessus Essentials, Basic Network Scan/);
+    // No visible caption; the table is still named for screen readers.
+    await expect(table.locator('caption')).toHaveText('Scan results by severity');
+    await expect(table.locator('caption')).toHaveClass(/visually-hidden/);
+    await expect(page.locator('#nessus-lab')).not.toContainText('Nessus Essentials, Basic Network Scan');
     await expect(table.locator('thead th')).toHaveText(['Scan', 'Critical', 'High', 'Medium', 'Low', 'Info', 'Total']);
     await expect(table.locator('thead th').first()).toHaveAttribute('scope', 'col');
     await expect(table.locator('tbody th[scope="row"]')).toHaveText(['Non-credentialed', 'Credentialed', 'Verification rescan']);
@@ -109,7 +112,14 @@ test.describe('SOC Analyst page: wide', () => {
   test('What I fixed first: the ranking, three fixes each with why, what was done and how it was verified, then Samba', async ({ page }) => {
     const fixes = page.locator('#nessus-lab .fixes');
     await expect(fixes.getByRole('heading', { level: 3 })).toHaveText('What I fixed first');
-    await expect(fixes.locator('.fixes__intro')).toContainText('I ranked 32 findings');
+    await expect(fixes.locator('.fixes__intro')).toHaveText('I ranked the critical and high findings from both scans by 4 metrics:');
+    await expect(fixes.locator('.fixes__criteria li')).toHaveText([
+      'reachable over the network without credentials',
+      'exploitability (are there existing Metasploit modules for these vulnerabilities)',
+      'threat data (VPR and EPSS)',
+      'business impact',
+    ], { useInnerText: true });
+    await expect(fixes.locator('.fixes__follow-up')).toHaveText('I fixed the top three (summarized below) and confirmed with a rescan.');
     await expect(fixes.locator('.fix__finding')).toHaveText([
       'Bind shell backdoorNessus plugin 51988',
       'VNC default passwordNessus plugin 61708',
@@ -124,7 +134,7 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.locator('#nessus-lab .term__btn')).toHaveText(['VPR', 'EPSS']);
     // The order on the card: description, results, fixes, then the decision.
     const order = await page.locator('#nessus-lab').evaluate((el) =>
-      ['.project__description', '.results', '.fixes', '.project__decision', '.project__stack'].map((s) => el.querySelector(s)!.getBoundingClientRect().top),
+      ['.project__description', '.setup', '.results', '.fixes', '.project__decision', '.project__buttons'].map((s) => el.querySelector(s)!.getBoundingClientRect().top),
     );
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
@@ -134,12 +144,22 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.locator('#nessus-lab .project__decision')).not.toContainText('TAL:');
   });
 
-  test('its description, stack line and AI note are still [TAL: …] placeholders', async ({ page }) => {
+  test('the description is written, the tools and lab setup come right after it, and there is no stack line', async ({ page }) => {
     const section = page.locator('#nessus-lab');
-    for (const part of ['.project__description', '.project__stack']) {
-      await expect(section.locator(part)).toContainText('[TAL:');
-    }
     await expect(section.locator('.project__description')).toHaveText(nessus.description, { useInnerText: true });
+    await expect(section.locator('.project__description')).toContainText('scan → prioritize → remediate → rescan to verify');
+    await expect(section.locator('dl.setup dt')).toHaveText(['Hypervisor', 'Scanner OS', 'Scanner', 'Target']);
+    await expect(section.locator('dl.setup dd')).toHaveText([
+      'Oracle VirtualBox 7.0.20',
+      'Ubuntu 20.04 (4 GB RAM, 1 CPU)',
+      'Tenable Nessus Essentials 10.12.6',
+      'Metasploitable 2 (Ubuntu 8.04, 2 GB RAM)',
+    ]);
+    await expect(section.locator('.project__stack')).toHaveCount(0);
+  });
+
+  test('its AI note is still a [TAL: …] placeholder', async ({ page }) => {
+    const section = page.locator('#nessus-lab');
     const details = section.locator('details');
     await expect(details.locator('summary')).toHaveText('How I used AI');
     expect(await details.evaluate((el: HTMLDetailsElement) => el.open)).toBe(false);
