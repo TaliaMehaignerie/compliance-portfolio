@@ -20,7 +20,7 @@ test.describe('landing top', () => {
     expect(await page.evaluate(headerSpacing)).toEqual({ top: '16px', bottom: '52px', gap: '16px' });
   });
 
-  test('summary card: hook, eyebrow, single h1, lede, three chips, no links', async ({ page }) => {
+  test('summary card: hook, eyebrow, single h1, lede, no chips, no links', async ({ page }) => {
     await page.goto('/compliance/');
     const card = page.locator('[data-section="summary"]');
     await expect(card).toHaveCount(1);
@@ -32,7 +32,9 @@ test.describe('landing top', () => {
     await expect(lede).toContainText('one compliance lifecycle in three projects');
     for (const stage of ['assessing', 'managing', 'enforcing']) await expect(lede).toContainText(stage);
     await expect(card).not.toContainText(/looking for|role/i);
-    await expect(card.locator('li')).toHaveText(['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern']);
+    // The credentials are on About, not here.
+    await expect(card.locator('li, ul')).toHaveCount(0);
+    await expect(card).not.toContainText(/Security\+|B\.S\.|Intern/);
     // The cat's own button (Story 4.4) is the one control on the card; it is not part of the card's content.
     await expect(card.locator('a, button:not([data-cat-button])')).toHaveCount(0);
   });

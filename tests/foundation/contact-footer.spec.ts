@@ -1,19 +1,13 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { scrollSettled } from './scroll.ts';
 import { contact } from '../../src/config/contact.ts';
-import { sortByStage } from '../../src/config/projects-order.ts';
-import type { Project } from '../../src/config/projects-schema.ts';
 
-const projects: Project[] = JSON.parse(readFileSync(join(process.cwd(), 'src', 'content', 'projects.json'), 'utf8'));
-const sorted = sortByStage(projects.filter((p) => p.track === 'compliance'));
-const socProjects = projects.filter((p) => p.track === 'soc');
 const footerSentence = "If you'd like to talk about a role or any of these projects, email is the best way to reach me.";
 
 for (const route of ['/compliance/', '/', '/soc-analyst/']) {
   test.describe(`contact footer on ${route}`, () => {
-    test('content: heading, sentence, contact links, project jump links, privacy line', async ({ page }) => {
+    test('content: heading, the sentence, and the Email and LinkedIn links only', async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(route);
       const footer = page.locator('footer#contact');
@@ -23,7 +17,7 @@ for (const route of ['/compliance/', '/', '/soc-analyst/']) {
       await expect(footer.locator('p').first()).toHaveText(footerSentence);
 
       const contactLinks = footer.getByRole('navigation', { name: 'Contact' }).getByRole('link');
-      await expect(contactLinks).toHaveCount(3);
+      await expect(contactLinks).toHaveCount(2);
       await expect(contactLinks.nth(0)).toHaveText('Email');
       await expect(contactLinks.nth(0)).toHaveAttribute('href', `mailto:${contact.email}`);
       await expect(contactLinks.nth(0)).not.toHaveAttribute('target', /.*/);
@@ -31,30 +25,11 @@ for (const route of ['/compliance/', '/', '/soc-analyst/']) {
       await expect(contactLinks.nth(1)).toHaveAttribute('target', '_blank');
       await expect(contactLinks.nth(1)).toHaveAttribute('rel', 'noopener noreferrer');
       await expect(contactLinks.nth(1)).toHaveAccessibleName(/LinkedIn.*opens in new tab/);
-      await expect(contactLinks.nth(2)).toHaveText('About');
-      await expect(contactLinks.nth(2)).toHaveAttribute('href', /^\/$/);
-
-      // Grouped by track, compliance first, then SOC. Each link goes to its own track's page, root-relative to the
-      // site base, so it works from any page.
-      const nav = footer.getByRole('navigation', { name: 'Projects' });
-      await expect(nav.getByRole('group')).toHaveCount(2);
-      const compliance = nav.getByRole('group', { name: 'Compliance projects' });
-      await expect(compliance).toContainText('Compliance');
-      await expect(compliance.getByRole('link')).toHaveCount(3);
-      await expect(compliance.getByRole('link')).toHaveText(sorted.map((p) => `${p.stage}: ${p.title}`));
-      for (const [i, p] of sorted.entries()) {
-        await expect(compliance.getByRole('link').nth(i)).toHaveAttribute('href', new RegExp(`^/compliance/#${p.anchor}$`));
-      }
-      const soc = nav.getByRole('group', { name: 'SOC Analyst projects' });
-      await expect(soc).toContainText('SOC Analyst');
-      await expect(soc.getByRole('link')).toHaveCount(socProjects.length);
-      await expect(soc.getByRole('link')).toHaveText(socProjects.map((p) => p.title));
-      for (const [i, p] of socProjects.entries()) {
-        await expect(soc.getByRole('link').nth(i)).toHaveAttribute('href', new RegExp(`^/soc-analyst/#${p.anchor}$`));
-      }
-      await expect(nav.getByRole('link')).toHaveCount(sorted.length + socProjects.length);
-
-      await expect(footer.locator('.footer__fine')).toHaveText('No tracking, cookies, or forms on this site.');
+      // Nothing else: no link to About or to a project (the header leads to the pages), and no fine print.
+      await expect(footer.getByRole('link')).toHaveCount(2);
+      await expect(footer.getByRole('navigation')).toHaveCount(1);
+      await expect(footer.locator('p')).toHaveCount(1);
+      await expect(footer).not.toContainText(/No tracking/);
       await expect(footer.locator('form, input, button:not([data-cat-button])')).toHaveCount(0);
     });
 
@@ -97,31 +72,13 @@ for (const route of ['/compliance/', '/', '/soc-analyst/']) {
   });
 }
 
-test('a project jump link moves to its section from the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 600 });
-  await page.goto('/compliance/');
-  const link = page.locator('footer#contact').getByRole('link', { name: /^Manage:/ });
-  await link.scrollIntoViewIfNeeded();
-  await scrollSettled(page);
-  await link.click();
-  await expect(page).toHaveURL(/\/compliance\/#nist-browser$/);
-  await expect(page.locator('#nist-browser h2')).toBeInViewport();
-});
-
-test('jump links from About lead to the Compliance sections', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('footer#contact').getByRole('link', { name: /^Enforce:/ }).click();
-  await expect(page).toHaveURL(/\/compliance\/#azure$/);
-  await expect(page.locator('#azure h2')).toBeVisible();
-});
-
 test.describe('contact footer, JS off', () => {
   test.use({ javaScriptEnabled: false });
 
   test('all content is present', async ({ page }) => {
     await page.goto('/compliance/');
-    await expect(page.locator('footer#contact a')).toHaveCount(3 + projects.length);
-    await expect(page.locator('footer#contact')).toContainText('No tracking, cookies, or forms on this site.');
+    await expect(page.locator('footer#contact a')).toHaveCount(2);
+    await expect(page.locator('footer#contact')).toContainText(footerSentence);
   });
 });
 
@@ -148,7 +105,7 @@ test('no phone number or postal address appears in the built pages', () => {
   }
 });
 
-// The footer claims "No tracking, cookies, or forms on this site", so check it across the build.
+// The site sets no cookies, has no forms and keeps nothing in web storage, so check it across the build.
 test('the site sets no cookies, has no forms and no script touches cookies or web storage', async ({ page, context }) => {
   for (const route of ['/compliance/', '/']) {
     await page.goto(route, { waitUntil: 'networkidle' });

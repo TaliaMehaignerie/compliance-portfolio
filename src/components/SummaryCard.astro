@@ -8,16 +8,12 @@ interface Props {
 }
 
 const { eyebrow } = Astro.props;
-const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern'];
 ---
 
 <section class="summary" data-section="summary">
   <p class="summary__eyebrow">{eyebrow}</p>
   <h1 class="summary__name">{contact.name}</h1>
   <p class="summary__lede"><slot /></p>
-  <ul class="summary__chips" role="list">
-    {chips.map((chip) => <li>{chip}</li>)}
-  </ul>
   <Cat pose="loaf" place="card" />
 </section>
 
@@ -54,31 +50,11 @@ const chips = ['B.S. Computer Science', 'CompTIA Security+', 'Risk Management In
 
   .summary__lede {
     max-width: 36em;
-    margin: 0 0 var(--space-4);
+    margin: 0;
     font-family: var(--type-lede-family);
     font-size: var(--type-lede-size);
     font-weight: var(--type-lede-weight);
     line-height: var(--type-lede-line-height);
-  }
-
-  .summary__chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-family: var(--type-meta-family);
-    font-size: var(--type-meta-size);
-    font-weight: var(--type-meta-weight);
-    line-height: var(--type-meta-line-height);
-  }
-
-  .summary__chips li {
-    padding: 5px 12px;
-    border-radius: var(--radius-full);
-    background: var(--color-surface-sunken);
-    color: var(--color-text-primary);
   }
 
   @media (max-width: 560px) {

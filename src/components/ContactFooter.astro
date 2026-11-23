@@ -1,15 +1,9 @@
 ---
-// The shared contact footer. The project jump links go through url(), to the page of the project's track, so they
-// work from any page; labels, tracks and order come from projects.json, so they cannot disagree with the sections.
-// They are grouped by track, and a track with no project has no group.
-import { getCollection } from 'astro:content';
+// The shared contact footer, the same on every page: a line, then Email and LinkedIn. The pages are reached from the
+// header, so the footer carries no page or project links.
 import { contact } from '../config/contact.ts';
-import { groupByTrack, projectLabel, trackLabel, trackPath } from '../config/tracks.ts';
-import { url } from '../config/url.ts';
 import ExternalLink from './ExternalLink.astro';
 import Cat from 'flourish:cat';
-
-const groups = groupByTrack((await getCollection('projects')).map((entry) => entry.data));
 ---
 
 <footer id="contact" class="footer" data-section="contact">
@@ -18,21 +12,7 @@ const groups = groupByTrack((await getCollection('projects')).map((entry) => ent
   <nav class="footer__links" aria-label="Contact">
     <a href={`mailto:${contact.email}`}>Email</a>
     <ExternalLink href={contact.linkedin}>LinkedIn</ExternalLink>
-    <a href={url('/')}>About</a>
   </nav>
-  <nav class="footer__links footer__jump" aria-label="Projects">
-    {
-      groups.map(({ track, projects }) => (
-        <div class="footer__group" role="group" aria-label={`${trackLabel(track)} projects`}>
-          <span class="footer__group-label" aria-hidden="true">{trackLabel(track)}</span>
-          {projects.map((project) => (
-            <a href={url(`${trackPath(track)}#${project.anchor}`)}>{projectLabel(project)}</a>
-          ))}
-        </div>
-      ))
-    }
-  </nav>
-  <p class="footer__fine">No tracking, cookies, or forms on this site.</p>
   <Cat pose="curled" place="card" />
 </footer>
 
@@ -68,39 +48,12 @@ const groups = groupByTrack((await getCollection('projects')).map((entry) => ent
     margin: 0 0 10px;
   }
 
-  .footer__jump {
-    flex-direction: column;
-    gap: var(--space-2);
-    font-size: 15px;
-  }
-
-  .footer__group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2) 20px;
-  }
-
-  .footer__group-label {
-    color: var(--color-text-muted);
-  }
-
-  .footer__fine {
-    margin: 6px 0 0;
-    color: var(--color-text-muted);
-    font-family: var(--type-meta-family);
-    font-size: var(--type-meta-size);
-    font-weight: var(--type-meta-weight);
-    line-height: var(--type-meta-line-height);
-  }
-
   @media (max-width: 560px) {
     .footer {
       padding: 18px 16px;
     }
 
-    .footer__links,
-    .footer__group {
+    .footer__links {
       flex-direction: column;
       gap: 6px;
     }

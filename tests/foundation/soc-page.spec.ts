@@ -27,7 +27,7 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new URL('/og.png', site).href);
   });
 
-  test('summary card: eyebrow "SOC Analyst", the name as the one h1, a lede that summarizes the lab, three chips, no links', async ({ page }) => {
+  test('summary card: eyebrow "SOC Analyst", the name as the one h1, a lede that summarizes the lab, no chips, no links', async ({ page }) => {
     const card = page.locator('[data-section="summary"]');
     await expect(card.locator('.summary__eyebrow')).toHaveText('SOC Analyst');
     await expect(page.locator('h1')).toHaveCount(1);
@@ -37,7 +37,8 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(lede).toContainText('rescanned');
     // The job-seeking line belongs to no track page.
     await expect(card).not.toContainText(/looking for/i);
-    await expect(card.locator('.summary__chips li')).toHaveText(['B.S. Computer Science', 'CompTIA Security+', 'Risk Management Intern']);
+    await expect(card.locator('li, ul')).toHaveCount(0);
+    await expect(card).not.toContainText(/Security\+|B\.S\.|Intern/);
     await expect(card.locator('a')).toHaveCount(0);
   });
 
@@ -110,11 +111,11 @@ test.describe('SOC Analyst page: wide', () => {
     await expect(page.locator('h1')).toBeInViewport();
   });
 
-  test('the footer jump link on another page leads here', async ({ page }) => {
+  test('About leads here: its second button goes to this page', async ({ page }) => {
     await page.goto('/');
-    await page.locator('footer#contact').getByRole('link', { name: 'Nessus vulnerability management lab' }).click();
-    await expect(page).toHaveURL(/\/soc-analyst\/#nessus-lab$/);
-    await expect(page.locator('#nessus-lab h2')).toBeInViewport();
+    await page.getByRole('link', { name: 'SOC Analyst Projects' }).click();
+    await expect(page).toHaveURL(/localhost:\d+\/soc-analyst\/$/);
+    await expect(page.locator('#nessus-lab h2')).toBeVisible();
   });
 });
 

@@ -2,15 +2,16 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { contact } from '../../src/config/contact.ts';
 import { glossaryEntries } from './shown-text.ts';
 
-const sectionHooks = ['about-intro', 'background', 'internship', 'outside-work'];
-const sectionHeadings = ['Background', 'Internship', 'Outside of work'];
-const decisionTitles = [
-  'Why BCP and DRP were the critical gaps',
-  'What the templates did for the CISO',
-  'How the executive briefing went',
-];
+const sectionHooks = ['about-intro', 'background', 'projects', 'outside-work'];
+const sectionHeadings = ['Background', 'Projects', 'Outside of work'];
+
+const introText = `My name is ${contact.name}, I'm a recent computer science graduate specializing in IT Compliance and defensive cybersecurity (SOC Analyst). You can find some of my hands-on projects below.`;
+const backgroundText =
+  'Security+ certified Computer Science graduate with hands-on experience in incident response, SIEM investigation (Splunk), and penetration testing (Nmap, Metasploit), plus scripting in Python, Bash, and PowerShell. Supported ISO 27001 audit readiness and built business continuity and disaster recovery frameworks during an internship at a European security firm. Experienced presenting risk findings and recommendations to executive leadership, and eager to grow in security engineering and operations. Bilingual in English and French.';
+const outsideText = "I like to play video games, I'm a self-taught 3D modeler and texture artist, and the go-to Tech Help for all my friends.";
 
 // Top and bottom of each hooked block, in page pixels.
 async function boxes(page: Page) {
@@ -82,16 +83,18 @@ test.describe('about page: wide', () => {
     expect(style.highlight).toBe(tokens.highlight);
   });
 
-  test('intro text: display-type h1 and a first-person bracketed lede', async ({ page }) => {
+  test('intro text: display-type h1 and the first-person lede', async ({ page }) => {
     expect(await page.locator('h1').evaluate((el) => getComputedStyle(el).fontSize)).toBe('44px');
-    await expect(page.locator('.about-intro__lede')).toHaveText(/^\[TAL: .*\bme\b.*\]$/);
+    await expect(page.locator('.about-intro__lede')).toHaveText(introText, { useInnerText: true });
+    // The lede points at the projects below it; it carries no link of its own.
+    await expect(page.locator('.about-intro__lede a')).toHaveCount(0);
   });
 
   test('sections: open text 48px apart, muted body about 38em, left-aligned, card 72px below', async ({ page }) => {
     const b = await boxes(page);
     expect(b.background!.top - b['about-intro']!.bottom).toBeCloseTo(48, 0);
-    expect(b.internship!.top - b.background!.bottom).toBeCloseTo(72, 0);
-    expect(b['outside-work']!.top - b.internship!.bottom).toBeCloseTo(48, 0);
+    expect(b.projects!.top - b.background!.bottom).toBeCloseTo(72, 0);
+    expect(b['outside-work']!.top - b.projects!.bottom).toBeCloseTo(48, 0);
 
     for (const hook of ['background', 'outside-work']) {
       const style = await page.locator(`[data-section="${hook}"] p`).evaluate((el) => {
@@ -118,7 +121,7 @@ test.describe('about page: wide', () => {
     }
   });
 
-  test('the Internship section is the only card in main', async ({ page }) => {
+  test('the Projects section is the only card in main', async ({ page }) => {
     const cards = await page.locator('main *').evaluateAll((els) =>
       els
         .filter((el) => {
@@ -128,8 +131,8 @@ test.describe('about page: wide', () => {
         })
         .map((el) => el.getAttribute('data-section')),
     );
-    expect(cards).toEqual(['internship']);
-    const style = await page.locator('[data-section="internship"]').evaluate((el) => {
+    expect(cards).toEqual(['projects']);
+    const style = await page.locator('[data-section="projects"]').evaluate((el) => {
       const s = getComputedStyle(el);
       const probe = document.createElement('div');
       probe.style.background = 'var(--color-surface)';
@@ -142,22 +145,43 @@ test.describe('about page: wide', () => {
     expect(style.radius).toBe('14px');
   });
 
-  test('Internship: the opening fact, three titled decisions with bracketed rationales, two toggletips', async ({ page }) => {
-    const card = page.locator('[data-section="internship"]');
-    await expect(card.getByRole('heading', { level: 2 })).toHaveText('Internship');
-    await expect(card.locator('.about-card__opening')).toHaveText(
-      'I reviewed an existing ISO 27001 gap analysis and found BCP and DRP planning to be the critical gaps.',
-      { useInnerText: true },
-    );
-    await expect(card.getByRole('heading', { level: 3 })).toHaveText(decisionTitles);
-    const rationales = card.locator('.about-card__decision p');
-    await expect(rationales).toHaveCount(3);
-    for (const text of await rationales.allInnerTexts()) expect(text).toMatch(/^\[TAL: [^\]]+\]$/);
+  test('Background: the paragraph, with ISO 27001 as its one toggletip', async ({ page }) => {
+    const text = page.locator('[data-section="background"] p');
+    await expect(text).toHaveText(backgroundText, { useInnerText: true });
+    await expect(page.locator('[data-section="background"] .term__btn')).toHaveText(['ISO 27001']);
+    const iso = glossaryEntries.find((e) => e.id === 'iso-27001')!;
+    await page.getByRole('button', { name: 'ISO 27001' }).click();
+    await expect(page.locator('.term__pop:popover-open')).toHaveText(`${iso.term} — ${iso.definition}`, { useInnerText: true });
+  });
 
-    await expect(card.locator('.term__btn')).toHaveText(['ISO 27001', 'BCP', 'DRP']);
-    const bcp = glossaryEntries.find((e) => e.id === 'bcp')!;
-    await card.getByRole('button', { name: 'BCP' }).click();
-    await expect(card.locator('.term__pop:popover-open')).toHaveText(`${bcp.term} — ${bcp.definition}`, { useInnerText: true });
+  test('Projects: a heading and two buttons, each to its own page, with the cat on the card', async ({ page }) => {
+    const card = page.locator('[data-section="projects"]');
+    await expect(card.getByRole('heading', { level: 2 })).toHaveText('Projects');
+    const buttons = card.getByRole('link');
+    await expect(buttons).toHaveText(['IT Compliance Projects', 'SOC Analyst Projects']);
+    await expect(buttons.nth(0)).toHaveAttribute('href', '/compliance/');
+    await expect(buttons.nth(1)).toHaveAttribute('href', '/soc-analyst/');
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveClass(/\bbtn\b/);
+      await expect(button).not.toHaveAttribute('target', /.*/);
+    }
+    await expect(card.locator('[data-cat-root]')).toHaveCount(1);
+    // The internship is gone: it is in the Background paragraph and nowhere else.
+    await expect(page.locator('[data-section="internship"]')).toHaveCount(0);
+  });
+
+  test('each Projects button leads to its page', async ({ page }) => {
+    await page.getByRole('link', { name: 'IT Compliance Projects' }).click();
+    await expect(page).toHaveURL(/localhost:\d+\/compliance\/$/);
+    await expect(page.locator('nav.life')).toBeVisible();
+    await page.goto('/');
+    await page.getByRole('link', { name: 'SOC Analyst Projects' }).click();
+    await expect(page).toHaveURL(/localhost:\d+\/soc-analyst\/$/);
+    await expect(page.locator('#nessus-lab')).toBeVisible();
+  });
+
+  test('Outside of work: the sentences', async ({ page }) => {
+    await expect(page.locator('[data-section="outside-work"] p')).toHaveText(outsideText);
   });
 
   test('every toggletip has a unique id, and no term repeats within a section', async ({ page }) => {
@@ -170,8 +194,8 @@ test.describe('about page: wide', () => {
     });
     expect(new Set(found.popIds).size).toBe(found.popIds.length);
     for (const ids of found.perSection) expect(new Set(ids).size).toBe(ids.length);
-    // The Internship card has three marked terms; the other sections have none.
-    await expect(page.locator('main .term__btn')).toHaveCount(3);
+    // Background has the one marked term (ISO 27001); the other sections have none.
+    await expect(page.locator('main .term__btn')).toHaveCount(1);
     expect(await page.locator('main').innerText()).not.toMatch(/\[\[|\]\]/);
   });
 
@@ -185,13 +209,9 @@ test.describe('about page: wide', () => {
     expect(await img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
   });
 
-  test('copy: every unwritten note is bracketed, first person, no exclamation marks, no Creative projects', async ({ page }) => {
+  test('copy: nothing left to write, no exclamation marks, no Creative projects', async ({ page }) => {
     const text = await page.locator('main').innerText();
-    const notes = text.match(/TAL:/g) ?? [];
-    const bracketed = text.match(/\[TAL: [^\]]+\]/g) ?? [];
-    expect(notes.length).toBeGreaterThan(0);
-    expect(bracketed).toHaveLength(notes.length);
-    for (const note of bracketed) expect(note).toMatch(/\b(?:I|me|my)\b/);
+    expect(text).not.toContain('TAL:');
     expect(text).not.toContain('!');
     expect(text).not.toMatch(/creative projects/i);
   });
@@ -210,8 +230,8 @@ test.describe('about page: phone', () => {
     expect(b.text!.top - b.photo!.bottom).toBeCloseTo(20, 0);
     expect(b.photo!.width).toBeCloseTo(220, 0);
     expect(b.background!.top - b['about-intro']!.bottom).toBeCloseTo(40, 0);
-    expect(b.internship!.top - b.background!.bottom).toBeCloseTo(56, 0);
-    expect(b['outside-work']!.top - b.internship!.bottom).toBeCloseTo(40, 0);
+    expect(b.projects!.top - b.background!.bottom).toBeCloseTo(56, 0);
+    expect(b['outside-work']!.top - b.projects!.bottom).toBeCloseTo(40, 0);
 
     const fit = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -248,7 +268,6 @@ test.describe('about page, JS off', () => {
     await page.goto('/');
     await expect(page.locator('h1')).toHaveText('About me');
     await expect(page.locator('main h2')).toHaveText(sectionHeadings);
-    await expect(page.locator('[data-section="internship"] h3')).toHaveText(decisionTitles);
     await expect(page.locator('.about-intro__photo img')).toBeVisible();
     await page.getByRole('button', { name: 'ISO 27001' }).click();
     await expect(page.locator('.term__pop:popover-open')).toContainText('information security management system');

@@ -1,6 +1,6 @@
 ---
-// About. Every piece of copy Tal has not written yet is a bracketed [TAL: ...] placeholder. Each section owns a fresh seen set, so a [[term]] marker is a
-// toggletip only at its first use in that section.
+// About, at `/`: the person, then the way to each track's projects. Each section owns a fresh seen set, so a [[term]]
+// marker is a toggletip only at its first use in that section.
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHeader from '../components/PageHeader.astro';
@@ -8,6 +8,8 @@ import ContactFooter from '../components/ContactFooter.astro';
 import Cat from 'flourish:cat';
 import Egg from 'flourish:egg';
 import RichText from '../components/RichText.astro';
+import { contact } from '../config/contact.ts';
+import { url } from '../config/url.ts';
 import { getCollection } from 'astro:content';
 import type { Glossary } from '../config/term-markup.ts';
 import photo from '../assets/about-photo.jpg';
@@ -17,27 +19,8 @@ const glossary: Glossary = new Map((await getCollection('glossary')).map((entry)
 const seen = {
   'about-intro': new Set<string>(),
   background: new Set<string>(),
-  internship: new Set<string>(),
   'outside-work': new Set<string>(),
 };
-
-const decisions = [
-  {
-    title: 'Why BCP and DRP were the critical gaps',
-    rationale:
-      '[TAL: in the first person, explain why I judged business continuity and disaster recovery planning to be the critical gaps, and what I weighed against the other findings.]',
-  },
-  {
-    title: 'What the templates did for the CISO',
-    rationale:
-      '[TAL: in the first person, explain what the templates I wrote gave the CISO and how they changed the next step.]',
-  },
-  {
-    title: 'How the executive briefing went',
-    rationale:
-      '[TAL: in the first person, explain how I framed the executive briefing, how it was received, and what I would change.]',
-  },
-];
 ---
 
 <BaseLayout title="About" description="Talia Mehaignerie's portfolio: compliance and SOC analyst projects, and the person behind them.">
@@ -60,7 +43,7 @@ const decisions = [
         <h1>About me</h1>
         <p class="about-intro__lede">
           <RichText glossary={glossary}
-            text="[TAL: one or two sentences in the first person that introduce me and what I want a reader to take from this page.]"
+            text={`My name is ${contact.name}, I'm a recent computer science graduate specializing in IT Compliance and defensive cybersecurity (SOC Analyst). You can find some of my hands-on projects below.`}
             scope="about-intro"
             seen={seen['about-intro']}
           />
@@ -72,32 +55,19 @@ const decisions = [
       <h2>Background</h2>
       <p>
         <RichText glossary={glossary}
-          text="[TAL: a short paragraph in the first person about my background and the path that led me here.]"
+          text="Security+ certified Computer Science graduate with hands-on experience in incident response, SIEM investigation (Splunk), and penetration testing (Nmap, Metasploit), plus scripting in Python, Bash, and PowerShell. Supported [[iso-27001]] audit readiness and built business continuity and disaster recovery frameworks during an internship at a European security firm. Experienced presenting risk findings and recommendations to executive leadership, and eager to grow in security engineering and operations. Bilingual in English and French."
           scope="background"
           seen={seen.background}
         />
       </p>
     </section>
 
-    <section class="about-card" data-section="internship">
-      <h2>Internship</h2>
-      <p class="about-card__opening">
-        <RichText glossary={glossary}
-          text="I reviewed an existing [[iso-27001]] gap analysis and found [[bcp]] and [[drp]] planning to be the critical gaps."
-          scope="internship"
-          seen={seen.internship}
-        />
-      </p>
-      {
-        decisions.map((decision) => (
-          <div class="about-card__decision">
-            <h3>{decision.title}</h3>
-            <p>
-              <RichText glossary={glossary} text={decision.rationale} scope="internship" seen={seen.internship} />
-            </p>
-          </div>
-        ))
-      }
+    <section class="about-card" data-section="projects">
+      <h2>Projects</h2>
+      <div class="about-card__buttons">
+        <a class="btn btn--primary" href={url('/compliance/')}>IT Compliance Projects</a>
+        <a class="btn btn--ghost" href={url('/soc-analyst/')}>SOC Analyst Projects</a>
+      </div>
       <Cat pose="paw" place="card" />
     </section>
 
@@ -105,7 +75,7 @@ const decisions = [
       <h2>Outside of work</h2>
       <p>
         <RichText glossary={glossary}
-          text="[TAL: a few sentences in the first person about what I do outside of work.]"
+          text="I like to play video games, I'm a self-taught 3D modeler and texture artist, and the go-to Tech Help for all my friends."
           scope="outside-work"
           seen={seen['outside-work']}
         />
@@ -203,7 +173,7 @@ const decisions = [
     text-align: left;
   }
 
-  /* The page's only card. */
+  /* The page's only card: the way to each track's projects. */
   .about-card {
     /* The cat sits on this card's top edge. */
     position: relative;
@@ -215,16 +185,10 @@ const decisions = [
     box-shadow: var(--shadow-card), var(--shadow-ledge-highlight);
   }
 
-  .about-card__decision {
-    margin-top: var(--space-5);
-  }
-
-  .about-card__decision h3 {
-    margin: 0 0 var(--space-1);
-    font-family: var(--type-heading-sm-family);
-    font-size: var(--type-heading-sm-size);
-    font-weight: var(--type-heading-sm-weight);
-    line-height: var(--type-heading-sm-line-height);
+  .about-card__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
   }
 
   @media (max-width: 560px) {
