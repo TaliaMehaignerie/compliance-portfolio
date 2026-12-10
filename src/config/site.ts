@@ -1,6 +1,6 @@
 // The single source of truth for `site` and `base`. astro.config.ts and the URL helper both read it.
-// `site` is a local placeholder until the launch host is known.
-export const site = 'http://localhost:4321';
+// `site` is the address the site is deployed to.
+export const site = 'https://talia.e3jm.com';
 
 // Set BASE (e.g. BASE=/portfolio/) to build under a subpath; the default is the root.
 function normalizeBase(value: string): string {

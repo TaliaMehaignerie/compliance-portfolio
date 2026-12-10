@@ -1,0 +1,101 @@
+name: Sync to talia.e3jm.com
+
+# Copies this site into talia/ of the e3jm.com repo and opens (or updates) a pull request there.
+# Merging that pull request deploys talia.e3jm.com. See "Hosting" in the README.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One sync at a time; a newer push waits for the one running, then updates the same pull request
+concurrency:
+  group: sync-to-e3jm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET_REPO: evansauget33/com.e3jm
+  SYNC_BRANCH: sync/compliance-portfolio
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the E3JM_TOKEN secret is set
+        env:
+          TOKEN: ${{ secrets.E3JM_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add a repository secret named E3JM_TOKEN (see Hosting in the README), then re-run this workflow."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          path: source
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: source/.nvmrc
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+
+      # A change that doesn't type-check or build never reaches the e3jm.com repo
+      - name: Type check and build
+        working-directory: source
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.TARGET_REPO }}
+          token: ${{ secrets.E3JM_TOKEN }}
+          path: target
+
+      # Only tracked files are copied, so node_modules, dist and other build output stay behind
+      - name: Copy the site into talia/
+        run: |
+          rm -rf target/talia
+          mkdir target/talia
+          git -C source archive HEAD -- . ':(exclude).github' | tar -x -C target/talia
+
+      - name: Open or update the pull request
+        working-directory: target
+        env:
+          GH_TOKEN: ${{ secrets.E3JM_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          git add -A talia
+          if git diff --cached --quiet; then
+            echo "talia/ on main already matches ${SHA:0:7}; nothing to sync."
+            exit 0
+          fi
+
+          git config user.name "$ACTOR"
+          git config user.email "${ACTOR_ID}+${ACTOR}@users.noreply.github.com"
+          git switch -c "$SYNC_BRANCH"
+          git commit -q -m "Update talia/ from compliance-portfolio ${SHA:0:7}" \
+            -m "Source: https://github.com/$SOURCE_REPO/commit/$SHA"
+          # The branch is always main plus one commit, so the pull request shows exactly what changes
+          git push --force origin "$SYNC_BRANCH"
+
+          title="Update talia.e3jm.com from compliance-portfolio"
+          body="Copies [\`$SOURCE_REPO\` at \`${SHA:0:7}\`](https://github.com/$SOURCE_REPO/commit/$SHA) into \`talia/\`. It type-checks and builds.
+
+          Merging deploys https://talia.e3jm.com within a few minutes. Opened by the sync workflow in $SOURCE_REPO; edit the site there, not in \`talia/\`."
+
+          pr=$(gh pr list --repo "$TARGET_REPO" --head "$SYNC_BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --repo "$TARGET_REPO" --body "$body"
+            echo "Updated pull request #$pr"
+          else
+            gh pr create --repo "$TARGET_REPO" --base main --head "$SYNC_BRANCH" --title "$title" --body "$body"
+          fi

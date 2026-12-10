@@ -1,6 +1,6 @@
 # Portfolio site: development
 
-Static Astro site. Private repo until launch.
+Static Astro site. Deployed to talia.e3jm.com through the e3jm.com repo; see Hosting in the README.
 
 ## Requirements
 

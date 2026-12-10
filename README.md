@@ -31,3 +31,12 @@ It is a static [Astro](https://astro.build) site with TypeScript and no UI frame
 Private build in progress. The static About, Compliance and SOC Analyst pages are built and pass `verify`. Some copy, including the AI notes and the About page, is still to be written and is marked with `[TAL: …]` placeholders. The site stays private until the gap analysis and Azure projects are complete or nearly so.
 
 Planned next: a scroll-driven demo of the NIST tool built from the real tool, then optional visual extras (a night-to-dawn background and a small cat companion, each removable with one build switch), then the public launch.
+
+## Hosting
+
+The site is served at [talia.e3jm.com](https://talia.e3jm.com) from the `talia/` folder of the `evansauget33/com.e3jm` repo. **Edit it here, not there**: `talia/` is a copy of this repo, and the next sync overwrites changes made to it directly.
+
+1. Push to `main` here. `.github/workflows/sync-to-e3jm.yml` type-checks and builds the site, copies it into `talia/` (everything but `.github/`), and opens a pull request in com.e3jm from the `sync/compliance-portfolio` branch. If that pull request is already open, the push updates it.
+2. Merge the pull request. com.e3jm's `deploy-talia.yml` builds `talia/` and deploys it to Cloudflare Pages within a few minutes.
+
+The sync needs a repository secret named `E3JM_TOKEN`: a classic personal access token with the `repo` scope, from an account that can push to com.e3jm. When the token expires, the sync fails with a message saying so; replace the secret, then re-run the workflow from the Actions tab.
